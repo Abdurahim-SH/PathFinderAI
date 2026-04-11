@@ -63,8 +63,9 @@ type AppContextType = {
   scholarships: Scholarship[];
   plannerItems: PlannerScholarship[];
   selectedPlannerId: string | null;
-  setSelectedPlannerId: (id: string) => void;
+  setSelectedPlannerId: (id: string | null) => void;
   addScholarshipToPlanner: (id: string) => void;
+  removeScholarshipFromPlanner: (id: string) => void;
   addTask: (scholarshipId: string, task: Omit<PlannerTask, "id" | "column">) => void;
   moveTask: (
     scholarshipId: string,
@@ -336,6 +337,23 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       });
     },
     [pushToast],
+  );
+
+  const removeScholarshipFromPlanner = useCallback(
+    (id: string) => {
+      setPlannerItems((prev) => {
+        const next = prev.filter((item) => item.scholarshipId !== id);
+        if (selectedPlannerId === id) {
+          setSelectedPlannerId(next[0]?.scholarshipId ?? null);
+        }
+        return next;
+      });
+      pushToast({
+        title: "Scholarship removed",
+        tone: "info",
+      });
+    },
+    [pushToast, selectedPlannerId],
   );
 
   const addTask = useCallback(
@@ -828,6 +846,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       selectedPlannerId,
       setSelectedPlannerId,
       addScholarshipToPlanner,
+      removeScholarshipFromPlanner,
       addTask,
       moveTask,
       updateTaskDone,
@@ -854,6 +873,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       plannerItems,
       selectedPlannerId,
       addScholarshipToPlanner,
+      removeScholarshipFromPlanner,
       addTask,
       moveTask,
       updateTaskDone,

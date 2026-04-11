@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Mail, Send } from "lucide-react";
+import { Mail, Send, X } from "lucide-react";
 import {
   AiButton,
   Button,
@@ -26,6 +26,7 @@ export default function PlannerPage() {
     aiMatchOpportunities,
     selectedPlannerId,
     setSelectedPlannerId,
+    removeScholarshipFromPlanner,
     moveTask,
     updateTaskDone,
     addTask,
@@ -100,15 +101,26 @@ export default function PlannerPage() {
               const done = item.tasks.filter((t) => t.column === "done").length;
               const percent = item.tasks.length ? Math.round((done / item.tasks.length) * 100) : 0;
               return (
-                <button
+                <div
                   key={item.scholarshipId}
                   onClick={() => setSelectedPlannerId(item.scholarshipId)}
-                  className={`w-full rounded-xl border p-3 text-left transition-all duration-150 ${
+                  className={`group relative w-full rounded-xl border p-3 text-left transition-all duration-150 ${
                     selectedPlannerId === item.scholarshipId
                       ? "border-[var(--accent)] bg-[var(--accent-dim)]"
                       : "border-[var(--border)] bg-[var(--surface-2)]"
                   }`}
                 >
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      removeScholarshipFromPlanner(item.scholarshipId);
+                    }}
+                    className="absolute right-2 top-2 opacity-0 transition-colors duration-150 group-hover:opacity-100 text-gray-400 hover:text-red-500"
+                    aria-label={`Remove ${title}`}
+                  >
+                    <X size={16} />
+                  </button>
                   <p className="text-sm font-semibold text-[var(--text-primary)]">{title}</p>
                   <p className="mt-1 text-xs text-[var(--text-secondary)]">
                     {daysLeft == null ? "Deadline unknown" : `${daysLeft} days left`}
@@ -116,7 +128,7 @@ export default function PlannerPage() {
                   <div className="mt-2 h-2 rounded-full bg-[var(--border)]">
                     <div className="h-2 rounded-full bg-[var(--accent)]" style={{ width: `${percent}%` }} />
                   </div>
-                </button>
+                </div>
               );
             })
           )}
