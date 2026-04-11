@@ -53,7 +53,7 @@ export default function ProfilePage() {
   const [draftTestType, setDraftTestType] = useState("IELTS");
   const [draftScore, setDraftScore] = useState("");
 
-  const sectionRefs = useRef<Record<SectionId, HTMLDivElement | null>>({
+  const sectionRefs = useRef<Record<SectionId, HTMLElement | null>>({
     personal: null,
     academic: null,
     tests: null,
