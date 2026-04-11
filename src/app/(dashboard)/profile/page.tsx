@@ -6,14 +6,16 @@ import { useApp } from "@/context/app-context";
 import type { Profile } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
-type SectionId = "personal" | "academic" | "tests" | "goals";
+type SectionId = "personal" | "academic" | "tests" | "goals" | "billing";
+type ScoredSectionId = Exclude<SectionId, "billing">;
 
-const MENU_ITEMS: { id: SectionId; label: string }[] = [
+const MENU_ITEMS: { id: ScoredSectionId; label: string }[] = [
   { id: "personal", label: "Personal Info" },
   { id: "academic", label: "Academic Background" },
   { id: "tests", label: "Test Scores" },
   { id: "goals", label: "Goals & Preferences" },
 ];
+const BILLING_MENU_ITEM: { id: SectionId; label: string } = { id: "billing", label: "Billing" };
 
 const EDUCATION_LEVELS = [
   "High School",
@@ -36,6 +38,7 @@ export default function ProfilePage() {
   const [activeSection, setActiveSection] = useState<SectionId>("personal");
   const [form, setForm] = useState<Profile>(profile);
   const [showSaved, setShowSaved] = useState(false);
+  const [showBillingToast, setShowBillingToast] = useState(false);
 
   useEffect(() => {
     const raw = window.localStorage.getItem("pathfinder.profile");
@@ -55,6 +58,7 @@ export default function ProfilePage() {
     academic: null,
     tests: null,
     goals: null,
+    billing: null,
   });
   const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastSavedRef = useRef("");
@@ -98,7 +102,7 @@ export default function ProfilePage() {
         : 0;
 
     const total = namePoints + academicCorePoints + gpaPoints + testPoints + goalsPoints;
-    const sectionPoints: Record<SectionId, { value: number; max: number }> = {
+    const sectionPoints: Record<ScoredSectionId, { value: number; max: number }> = {
       personal: { value: namePoints, max: 10 },
       academic: { value: academicCorePoints + gpaPoints, max: 30 },
       tests: { value: testPoints, max: 30 },
@@ -109,7 +113,10 @@ export default function ProfilePage() {
   }, [form]);
 
   const weakestSection = useMemo(() => {
-    const ordered = (Object.entries(scores.sectionPoints) as [SectionId, { value: number; max: number }][]).sort(
+    const ordered = (Object.entries(scores.sectionPoints) as [
+      ScoredSectionId,
+      { value: number; max: number },
+    ][]).sort(
       (a, b) => a[1].value / a[1].max - b[1].value / b[1].max,
     );
     return ordered[0][0];
@@ -139,7 +146,7 @@ export default function ProfilePage() {
   const goalLen = form.bigGoal.length;
 
   return (
-    <div className="bg-[#FAFAFA]">
+    <div className="pf-page-content">
       <div className="mx-auto flex max-w-6xl gap-6 px-4 py-6 md:px-6">
         <aside className="w-[200px] shrink-0 space-y-4">
           <nav className="hidden flex-col md:flex">
@@ -149,15 +156,28 @@ export default function ProfilePage() {
                 type="button"
                 onClick={() => jumpToSection(item.id)}
                 className={cn(
-                  "border-l-2 px-3 py-2 text-left text-sm transition",
+                  "border-l-[3px] px-3 py-2 text-left text-sm transition-all duration-150",
                   activeSection === item.id
-                    ? "border-indigo-500 bg-indigo-50 text-indigo-600"
-                    : "border-transparent text-zinc-600 hover:bg-zinc-100",
+                    ? "border-[var(--accent)] bg-[var(--accent-dim)] text-[var(--text-primary)]"
+                    : "border-transparent text-[var(--text-secondary)] hover:bg-[var(--surface-2)] hover:text-[var(--text-primary)]",
                 )}
               >
                 {item.label}
               </button>
             ))}
+            <div className="my-2 border-t border-[var(--border)]" />
+            <button
+              type="button"
+              onClick={() => jumpToSection(BILLING_MENU_ITEM.id)}
+              className={cn(
+                "border-l-[3px] px-3 py-2 text-left text-sm transition-all duration-150",
+                activeSection === BILLING_MENU_ITEM.id
+                  ? "border-[var(--accent)] bg-[var(--accent-dim)] text-[var(--text-primary)]"
+                  : "border-transparent text-[var(--text-secondary)] hover:bg-[var(--surface-2)] hover:text-[var(--text-primary)]",
+              )}
+            >
+              {BILLING_MENU_ITEM.label}
+            </button>
           </nav>
 
           <div className="no-scrollbar -mx-1 flex gap-2 overflow-x-auto px-1 md:hidden">
@@ -169,32 +189,44 @@ export default function ProfilePage() {
                 className={cn(
                   "whitespace-nowrap border-b-2 px-2 py-1.5 text-sm",
                   activeSection === item.id
-                    ? "border-indigo-500 text-indigo-600"
-                    : "border-transparent text-zinc-500",
+                    ? "border-[var(--accent)] text-[var(--accent-bright)]"
+                    : "border-transparent text-[var(--text-secondary)]",
                 )}
               >
                 {item.label}
               </button>
             ))}
+            <button
+              type="button"
+              onClick={() => jumpToSection(BILLING_MENU_ITEM.id)}
+              className={cn(
+                "whitespace-nowrap border-b-2 px-2 py-1.5 text-sm",
+                activeSection === BILLING_MENU_ITEM.id
+                  ? "border-[var(--accent)] text-[var(--accent-bright)]"
+                  : "border-transparent text-[var(--text-secondary)]",
+              )}
+            >
+              {BILLING_MENU_ITEM.label}
+            </button>
           </div>
 
           <button
             type="button"
             onClick={() => jumpToSection(weakestSection)}
-            className="w-full border border-zinc-200 bg-white p-3 text-left"
+            className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] p-3 text-left"
           >
-            <p className="text-xs font-medium text-zinc-500">Profile Score</p>
+            <p className="text-xs font-medium uppercase tracking-[0.08em] text-[var(--text-dim)]">Profile Score</p>
             <div className="mt-2 flex items-center gap-3">
               <MiniScore value={scores.total} />
-              <p className="text-xs text-zinc-600">{scores.total} / 100</p>
+              <p className="text-xs font-semibold text-[var(--accent-bright)]">{scores.total} / 100</p>
             </div>
           </button>
         </aside>
 
-        <main className="relative min-h-[620px] flex-1 bg-white px-4 py-5 md:px-8">
+        <main className="relative min-h-[620px] flex-1 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-5 md:px-8">
           <div
             className={cn(
-              "absolute right-6 top-5 flex items-center gap-1.5 text-xs text-emerald-600 transition-opacity",
+              "absolute right-6 top-5 flex items-center gap-1.5 text-xs text-[var(--green)] transition-opacity",
               showSaved ? "opacity-100" : "opacity-0",
             )}
           >
@@ -209,9 +241,9 @@ export default function ProfilePage() {
               }}
               className="space-y-5"
             >
-              <header className="border-b border-zinc-200 pb-3">
-                <h1 className="text-xl font-semibold text-zinc-900">Personal Info</h1>
-                <p className="mt-1 text-sm text-zinc-500">Basic information about you</p>
+              <header className="border-b border-[var(--border)] pb-3">
+                <h1 className="text-xl font-semibold text-[var(--text-primary)]">Personal Info</h1>
+                <p className="mt-1 text-sm text-[var(--text-secondary)]">Basic information about you</p>
               </header>
 
               <Field label="Full Name">
@@ -246,9 +278,9 @@ export default function ProfilePage() {
               }}
               className="space-y-5"
             >
-              <header className="border-b border-zinc-200 pb-3">
-                <h1 className="text-xl font-semibold text-zinc-900">Academic Background</h1>
-                <p className="mt-1 text-sm text-zinc-500">Your education history</p>
+              <header className="border-b border-[var(--border)] pb-3">
+                <h1 className="text-xl font-semibold text-[var(--text-primary)]">Academic Background</h1>
+                <p className="mt-1 text-sm text-[var(--text-secondary)]">Your education history</p>
               </header>
 
               <Field label="Education Level">
@@ -304,13 +336,13 @@ export default function ProfilePage() {
               }}
               className="space-y-5"
             >
-              <header className="border-b border-zinc-200 pb-3">
-                <h1 className="text-xl font-semibold text-zinc-900">Test Scores</h1>
-                <p className="mt-1 text-sm text-zinc-500">Official language and academic test results</p>
+              <header className="border-b border-[var(--border)] pb-3">
+                <h1 className="text-xl font-semibold text-[var(--text-primary)]">Test Scores</h1>
+                <p className="mt-1 text-sm text-[var(--text-secondary)]">Official language and academic test results</p>
               </header>
 
               {form.testScores.length === 0 ? (
-                <div className="border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-800">
+                <div className="rounded-lg border border-[var(--yellow)]/40 bg-[rgba(251,191,36,0.12)] px-3 py-2 text-sm text-[var(--yellow)]">
                   No test scores added. Most international scholarships require a language certificate.
                   Consider taking IELTS or Duolingo.
                 </div>
@@ -319,13 +351,13 @@ export default function ProfilePage() {
               <button
                 type="button"
                 onClick={() => setShowAddScore((prev) => !prev)}
-                className="border border-indigo-500 px-3 py-1.5 text-sm font-medium text-indigo-600"
+                className="min-h-11 rounded-lg border border-[var(--accent)] px-3 py-1.5 text-sm font-medium text-[var(--accent-bright)]"
               >
                 + Add Score
               </button>
 
               {showAddScore ? (
-                <div className="grid gap-2 border border-zinc-200 p-3 md:grid-cols-[1fr_1fr_auto]">
+                <div className="grid gap-2 rounded-lg border border-[var(--border)] bg-[var(--surface-2)] p-3 md:grid-cols-[1fr_1fr_auto]">
                   <Select value={draftTestType} onChange={(e) => setDraftTestType(e.target.value)}>
                     {TEST_TYPES.map((test) => (
                       <option key={test} value={test}>
@@ -342,7 +374,7 @@ export default function ProfilePage() {
                   <button
                     type="button"
                     onClick={addScore}
-                    className="bg-indigo-500 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-600"
+                    className="min-h-11 rounded-lg bg-[var(--accent)] px-4 py-2 text-sm font-medium text-white hover:bg-[var(--accent-bright)]"
                   >
                     Add
                   </button>
@@ -355,7 +387,7 @@ export default function ProfilePage() {
                     key={`${item.test}-${idx}`}
                     type="button"
                     onClick={() => removeScore(idx)}
-                    className="bg-indigo-500 px-3 py-1 text-sm text-white"
+                    className="rounded-full border border-[var(--accent)] bg-[var(--accent-dim)] px-3 py-1 text-sm text-[var(--accent-bright)]"
                   >
                     {item.test} {item.score} ×
                   </button>
@@ -371,9 +403,9 @@ export default function ProfilePage() {
               }}
               className="space-y-5"
             >
-              <header className="border-b border-zinc-200 pb-3">
-                <h1 className="text-xl font-semibold text-zinc-900">Goals & Preferences</h1>
-                <p className="mt-1 text-sm text-zinc-500">What you are looking for</p>
+              <header className="border-b border-[var(--border)] pb-3">
+                <h1 className="text-xl font-semibold text-[var(--text-primary)]">Goals & Preferences</h1>
+                <p className="mt-1 text-sm text-[var(--text-secondary)]">What you are looking for</p>
               </header>
 
               <Field label="Intended Degree">
@@ -413,11 +445,11 @@ export default function ProfilePage() {
                               : [...form.targetCountries, country],
                           })
                         }
-                        className={cn(
-                          "border px-3 py-1 text-sm",
+                    className={cn(
+                          "min-h-11 rounded-full border px-3 py-1 text-sm",
                           selected
-                            ? "border-indigo-300 bg-indigo-100 text-indigo-700"
-                            : "border-zinc-200 text-zinc-600 hover:bg-zinc-50",
+                            ? "border-[var(--accent)] bg-[var(--accent-dim)] text-[var(--accent-bright)]"
+                            : "border-[var(--border)] text-[var(--text-secondary)] hover:bg-[var(--surface-2)]",
                         )}
                       >
                         {country}
@@ -440,8 +472,8 @@ export default function ProfilePage() {
 
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
-                  <p className="text-sm font-medium text-zinc-700">Motivation</p>
-                  <p className="text-xs text-zinc-500">
+                  <p className="text-sm font-medium text-[var(--text-secondary)]">Motivation</p>
+                  <p className="text-xs text-[var(--text-secondary)]">
                     {motivationLen}/{MOTIVATION_MAX}
                   </p>
                 </div>
@@ -455,8 +487,8 @@ export default function ProfilePage() {
 
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
-                  <p className="text-sm font-medium text-zinc-700">5-year goal</p>
-                  <p className="text-xs text-zinc-500">
+                  <p className="text-sm font-medium text-[var(--text-secondary)]">5-year goal</p>
+                  <p className="text-xs text-[var(--text-secondary)]">
                     {goalLen}/{GOAL_MAX}
                   </p>
                 </div>
@@ -468,6 +500,77 @@ export default function ProfilePage() {
               </div>
             </section>
           )}
+
+          {activeSection === "billing" && (
+            <section
+              ref={(el) => {
+                sectionRefs.current.billing = el;
+              }}
+              className="space-y-5"
+            >
+              <header className="border-b border-[var(--border)] pb-3">
+                <h1 className="text-xl font-semibold text-[var(--text-primary)]">Current Plan</h1>
+                <p className="mt-1 text-sm text-[var(--text-secondary)]">Choose the plan that fits your application workflow.</p>
+              </header>
+
+              {showBillingToast && (
+                <div className="rounded-md border border-[var(--green)]/40 bg-[rgba(52,211,153,0.12)] px-3 py-2 text-sm text-[var(--green)]">
+                  Coming soon! Full access is free during our beta.
+                </div>
+              )}
+
+              <div className="grid gap-4 md:grid-cols-2">
+                <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-2)] p-4">
+                  <p className="text-sm font-semibold text-[var(--text-primary)]">Free</p>
+                  <p className="mt-1 text-2xl font-bold text-[var(--text-primary)]">$0 / month</p>
+                  <ul className="mt-3 space-y-1 text-sm text-[var(--text-secondary)]">
+                    <li>· 3 scholarship searches per month</li>
+                    <li>· 1 AI Prep Plan per month</li>
+                    <li>· 1 Essay Review per month</li>
+                    <li>· Browse all opportunities manually</li>
+                    <li>· Basic readiness score</li>
+                  </ul>
+                  <button
+                    type="button"
+                    disabled
+                    className="mt-4 min-h-11 w-full rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-sm font-medium text-[var(--text-secondary)]"
+                  >
+                    Current Plan
+                  </button>
+                </div>
+
+                <div className="relative rounded-xl border border-[var(--accent)] bg-[var(--surface-2)] p-4">
+                  <span className="absolute right-3 top-3 rounded-full bg-[var(--accent)] px-2 py-0.5 text-[10px] font-semibold text-white">
+                    POPULAR
+                  </span>
+                  <p className="text-sm font-semibold text-[var(--text-primary)]">Pro</p>
+                  <p className="mt-1 text-2xl font-bold text-[var(--text-primary)]">$9 / month</p>
+                  <ul className="mt-3 space-y-1 text-sm text-[var(--text-secondary)]">
+                    <li>· Unlimited scholarship searches</li>
+                    <li>· Unlimited AI Prep Plans</li>
+                    <li>· Unlimited Essay Reviews</li>
+                    <li>· ✦ AI Auto-Match across all categories</li>
+                    <li>· ✦ Weekly smart reminders via email + Telegram</li>
+                    <li>· ✦ Priority support</li>
+                  </ul>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowBillingToast(true);
+                      window.setTimeout(() => setShowBillingToast(false), 3200);
+                    }}
+                    className="mt-4 min-h-11 w-full rounded-lg bg-[var(--accent)] px-3 py-2 text-sm font-medium text-white transition-all duration-150 hover:scale-[1.01] hover:bg-[var(--accent-bright)]"
+                  >
+                    Upgrade to Pro →
+                  </button>
+                </div>
+              </div>
+
+              <p className="text-sm text-[var(--text-secondary)]">
+                🎉 Beta period: All Pro features are free right now. Enjoy unlimited access while we prepare our launch.
+              </p>
+            </section>
+          )}
         </main>
       </div>
     </div>
@@ -477,7 +580,7 @@ export default function ProfilePage() {
 function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="space-y-1.5">
-      <p className="text-sm font-medium text-zinc-700">{label}</p>
+      <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-[var(--text-dim)]">{label}</p>
       {children}
     </div>
   );
@@ -487,13 +590,13 @@ function MiniScore({ value }: { value: number }) {
   const dash = 2 * Math.PI * 16;
   return (
     <svg viewBox="0 0 40 40" className="h-10 w-10">
-      <circle cx="20" cy="20" r="16" fill="none" stroke="#E4E4E7" strokeWidth="4" />
+      <circle cx="20" cy="20" r="16" fill="none" stroke="var(--border)" strokeWidth="4" />
       <circle
         cx="20"
         cy="20"
         r="16"
         fill="none"
-        stroke="#6366F1"
+        stroke="var(--accent)"
         strokeWidth="4"
         strokeDasharray={dash}
         strokeDashoffset={dash - (dash * value) / 100}

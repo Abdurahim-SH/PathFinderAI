@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { Mail, Send, X } from "lucide-react";
 import {
   AiButton,
   Button,
@@ -25,6 +26,7 @@ export default function PlannerPage() {
     aiMatchOpportunities,
     selectedPlannerId,
     setSelectedPlannerId,
+    removeScholarshipFromPlanner,
     moveTask,
     updateTaskDone,
     addTask,
@@ -85,9 +87,9 @@ export default function PlannerPage() {
 
       <div className="grid gap-4 xl:grid-cols-[300px_1fr]">
         <Card className="space-y-3">
-          <h2 className="font-semibold text-zinc-900">My Scholarships</h2>
+          <h2 className="text-lg font-semibold text-[var(--text-primary)]">My Scholarships</h2>
           {plannerItems.length === 0 ? (
-            <p className="text-sm text-zinc-500">No scholarships added yet — go to Discover.</p>
+            <p className="text-sm text-[var(--text-secondary)]">No scholarships added yet — go to Discover.</p>
           ) : (
             plannerItems.map((item) => {
               const scholarship = scholarships.find((s) => s.id === item.scholarshipId);
@@ -99,23 +101,34 @@ export default function PlannerPage() {
               const done = item.tasks.filter((t) => t.column === "done").length;
               const percent = item.tasks.length ? Math.round((done / item.tasks.length) * 100) : 0;
               return (
-                <button
+                <div
                   key={item.scholarshipId}
                   onClick={() => setSelectedPlannerId(item.scholarshipId)}
-                  className={`w-full rounded-lg border p-3 text-left ${
+                  className={`group relative w-full rounded-xl border p-3 text-left transition-all duration-150 ${
                     selectedPlannerId === item.scholarshipId
-                      ? "border-indigo-200 bg-indigo-50"
-                      : "border-zinc-200 bg-white"
+                      ? "border-[var(--accent)] bg-[var(--accent-dim)]"
+                      : "border-[var(--border)] bg-[var(--surface-2)]"
                   }`}
                 >
-                  <p className="text-sm font-semibold text-zinc-900">{title}</p>
-                  <p className="mt-1 text-xs text-zinc-500">
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      removeScholarshipFromPlanner(item.scholarshipId);
+                    }}
+                    className="absolute right-2 top-2 opacity-0 transition-colors duration-150 group-hover:opacity-100 text-gray-400 hover:text-red-500"
+                    aria-label={`Remove ${title}`}
+                  >
+                    <X size={16} />
+                  </button>
+                  <p className="text-sm font-semibold text-[var(--text-primary)]">{title}</p>
+                  <p className="mt-1 text-xs text-[var(--text-secondary)]">
                     {daysLeft == null ? "Deadline unknown" : `${daysLeft} days left`}
                   </p>
-                  <div className="mt-2 h-2 rounded-full bg-zinc-200">
-                    <div className="h-2 rounded-full bg-indigo-500" style={{ width: `${percent}%` }} />
+                  <div className="mt-2 h-2 rounded-full bg-[var(--border)]">
+                    <div className="h-2 rounded-full bg-[var(--accent)]" style={{ width: `${percent}%` }} />
                   </div>
-                </button>
+                </div>
               );
             })
           )}
@@ -125,10 +138,10 @@ export default function PlannerPage() {
           <Card>
             <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
               <div>
-                <h3 className="font-semibold text-zinc-900">
+                <h3 className="text-lg font-semibold text-[var(--text-primary)]">
                   {selectedScholarship?.name || selectedOpportunity?.title || "No scholarship selected"}
                 </h3>
-                <p className="text-sm text-zinc-500">
+                <p className="text-sm text-[var(--text-secondary)]">
                   {doneCount} of {total} tasks complete •{" "}
                   {selectedScholarship
                     ? daysUntil(selectedScholarship.deadline)
@@ -144,12 +157,12 @@ export default function PlannerPage() {
                 </AiButton>
               </div>
             </div>
-            <div className="mt-3 h-2 rounded-full bg-zinc-200">
-              <div className="h-2 rounded-full bg-indigo-500" style={{ width: `${progress}%` }} />
+            <div className="mt-3 h-2 rounded-full bg-[var(--border)]">
+              <div className="h-2 rounded-full bg-[var(--accent)]" style={{ width: `${progress}%` }} />
             </div>
           </Card>
 
-          <div className="grid gap-3 md:grid-cols-3">
+          <div className="no-scrollbar grid gap-3 overflow-x-auto md:grid-cols-3">
             {(["todo", "inProgress", "done"] as TaskColumn[]).map((column) => (
               <Card
                 key={column}
@@ -158,9 +171,17 @@ export default function PlannerPage() {
                   const taskId = e.dataTransfer.getData("taskId");
                   if (selectedPlannerId) moveTask(selectedPlannerId, taskId, column);
                 }}
-                className="min-h-[260px]"
+                className="min-h-[260px] min-w-[280px]"
               >
-                <h4 className="mb-3 text-sm font-semibold text-zinc-700">
+                <h4
+                  className={`mb-3 text-[13px] font-semibold uppercase tracking-[0.1em] ${
+                    column === "todo"
+                      ? "text-[var(--text-dim)]"
+                      : column === "inProgress"
+                        ? "text-[var(--yellow)]"
+                        : "text-[var(--green)]"
+                  }`}
+                >
                   {column === "todo" ? "To Do" : column === "inProgress" ? "In Progress" : "Done"}
                 </h4>
                 <div className="space-y-2">
@@ -172,10 +193,16 @@ export default function PlannerPage() {
                         key={task.id}
                         draggable
                         onDragStart={(e) => e.dataTransfer.setData("taskId", task.id)}
-                        className="rounded-md border border-zinc-200 bg-white p-3"
+                        className={`rounded-lg border border-[var(--border)] bg-[var(--surface-2)] p-3 ${
+                          task.priority === "High"
+                            ? "border-l-[3px] border-l-[var(--red)]"
+                            : task.priority === "Medium"
+                              ? "border-l-[3px] border-l-[var(--yellow)]"
+                              : "border-l-[3px] border-l-[var(--border)]"
+                        }`}
                       >
                         <div className="flex items-start justify-between gap-2">
-                          <p className="text-sm font-medium text-zinc-800">{task.title}</p>
+                          <p className="text-sm font-medium text-[var(--text-primary)]">{task.title}</p>
                           <input
                             type="checkbox"
                             checked={task.column === "done"}
@@ -184,7 +211,7 @@ export default function PlannerPage() {
                             }
                           />
                         </div>
-                        {task.dueDate ? <p className="mt-1 text-xs text-zinc-500">Due: {task.dueDate}</p> : null}
+                        {task.dueDate ? <p className="mt-1 text-xs text-[var(--text-secondary)]">Due: {task.dueDate}</p> : null}
                         <div className="mt-2">
                           <Pill active={task.priority === "High"}>{task.priority}</Pill>
                         </div>
@@ -198,7 +225,7 @@ export default function PlannerPage() {
 
           <Card>
             <details open>
-              <summary className="cursor-pointer text-sm font-semibold text-zinc-800">Smart Reminder</summary>
+              <summary className="cursor-pointer text-sm font-semibold text-[var(--text-primary)]">Smart Reminder</summary>
               <div className="mt-3 space-y-3">
                 <label className="flex items-center gap-2 text-sm text-zinc-700">
                   <input
@@ -209,27 +236,38 @@ export default function PlannerPage() {
                   Weekly Reminders
                 </label>
                 {weeklyReminder ? (
-                  <div className="rounded-md border border-zinc-200 bg-zinc-50 p-3">
-                    <p className="text-sm text-zinc-700">
-                      PathFinder will send you a weekly summary every Monday at 9:00 AM with your progress and upcoming deadlines.
-                    </p>
-                    <div className="mt-2 space-y-2">
-                      <label className="flex items-center gap-2 text-sm text-zinc-700">
-                        <input
-                          type="checkbox"
-                          checked
-                          readOnly
-                        />
-                        Email
-                      </label>
+                  <div className="space-y-3">
+                    <div className="relative rounded-xl border border-[var(--border)] bg-[var(--surface-2)] p-3">
+                      <span className="absolute right-3 top-3 rounded-full border border-[var(--border)] px-2 py-0.5 text-[10px] uppercase tracking-[0.08em] text-[var(--text-dim)]">
+                        Optional
+                      </span>
+                      <div className="mb-2 text-sm font-medium text-[var(--text-primary)]">
+                        <Mail size={24} />
+                        <p className="mt-1">Email</p>
+                      </div>
                       <Input value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Email address" />
-                      <label className="flex items-center gap-2 text-sm text-zinc-700">
+                    </div>
+
+                    <div
+                      className={`relative rounded-xl border bg-[var(--surface-2)] p-3 transition-all duration-150 ${
+                        telegramReminder
+                          ? "border-[var(--accent)] bg-[var(--accent-dim)]"
+                          : "border-[var(--border)]"
+                      }`}
+                    >
+                      <span className="absolute right-3 top-3 rounded-full border border-[var(--border)] px-2 py-0.5 text-[10px] uppercase tracking-[0.08em] text-[var(--text-dim)]">
+                        Optional
+                      </span>
+                      <label className="mb-2 flex items-start gap-2 text-sm font-medium text-[var(--text-primary)]">
                         <input
                           type="checkbox"
                           checked={telegramReminder}
                           onChange={(e) => setTelegramReminder(e.target.checked)}
                         />
-                        Telegram Bot
+                        <span>
+                          <Send size={24} />
+                          <span className="mt-1 block">Telegram</span>
+                        </span>
                       </label>
                       {telegramReminder ? (
                         <div className="space-y-2">
@@ -243,14 +281,28 @@ export default function PlannerPage() {
                             onChange={(e) => setTelegramChatId(e.target.value)}
                             placeholder="Telegram chat ID"
                           />
-                          <p className="text-xs text-zinc-500">
+                          <p className="text-xs text-[var(--text-secondary)]">
                             Start a chat with the bot first, then paste your chat ID.
                           </p>
                         </div>
                       ) : null}
                     </div>
-                    <p className="mt-2 text-xs text-zinc-500">Next reminder: Monday, 9:00 AM</p>
-                    <ul className="mt-2 space-y-1 text-xs text-zinc-600">
+
+                    <p className="text-sm text-[var(--text-secondary)]">
+                      PathFinder will send you a weekly summary every Monday at 9:00 AM with your progress and upcoming deadlines.
+                    </p>
+                    <div className="mt-2 space-y-2">
+                      <label className="flex items-center gap-2 text-sm text-zinc-700">
+                        <input
+                          type="checkbox"
+                          checked
+                          readOnly
+                        />
+                        Weekly Reminders Enabled
+                      </label>
+                    </div>
+                    <p className="mt-2 text-xs text-[var(--text-secondary)]">Next reminder: Monday, 9:00 AM</p>
+                    <ul className="mt-2 space-y-1 text-xs text-[var(--text-secondary)]">
                       {upcoming.map((item) => (
                         <li key={item.name}>
                           {item.name} — {item.deadline} ({item.days} days)
@@ -266,7 +318,7 @@ export default function PlannerPage() {
       </div>
 
       {showModal ? (
-        <div className="fixed inset-0 z-50 grid place-items-center bg-black/30 p-4">
+        <div className="fixed inset-0 z-50 grid place-items-center bg-black/50 p-4 backdrop-blur-sm">
           <Card className="w-full max-w-md">
             <h3 className="text-lg font-semibold">Add Task</h3>
             <div className="mt-3 space-y-3">

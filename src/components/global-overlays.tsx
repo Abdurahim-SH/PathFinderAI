@@ -1,11 +1,20 @@
 "use client";
 
-import { Loader2 } from "lucide-react";
+import { usePathname } from "next/navigation";
 import { useApp } from "@/context/app-context";
+import { LoadingDots, PremiumAiOverlay } from "@/components/loading-views";
 import { cn } from "@/lib/utils";
 
 export function GlobalOverlays() {
   const { aiOperationRunning, toasts, removeToast } = useApp();
+  const pathname = usePathname();
+  const aiVariant = pathname?.includes("/planner")
+    ? "plan"
+    : pathname?.includes("/essay-review")
+      ? "review"
+      : pathname?.includes("/discover")
+        ? null
+        : "match";
 
   return (
     <>
@@ -14,25 +23,24 @@ export function GlobalOverlays() {
           <div
             key={toast.id}
             className={cn(
-              "min-w-[260px] rounded-lg border bg-white p-3 shadow-sm",
-              toast.tone === "success" ? "border-emerald-200" : "border-zinc-200",
+              "min-w-[260px] rounded-xl border bg-[var(--surface)] p-3",
+              toast.tone === "success" ? "border-[var(--green)]/40" : "border-[var(--border)]",
             )}
             role="status"
             onClick={() => removeToast(toast.id)}
           >
-            <p className="text-sm font-semibold text-zinc-900">{toast.title}</p>
+            <p className="text-sm font-semibold text-[var(--text-primary)]">{toast.title}</p>
             {toast.description ? (
-              <p className="mt-0.5 text-xs text-zinc-500">{toast.description}</p>
+              <p className="mt-0.5 text-xs text-[var(--text-secondary)]">{toast.description}</p>
             ) : null}
           </div>
         ))}
       </div>
 
+      {aiOperationRunning && aiVariant ? <PremiumAiOverlay variant={aiVariant} /> : null}
       {aiOperationRunning ? (
-        <div className="fixed bottom-20 right-4 z-40 flex items-center gap-2 rounded-full border border-violet-200 bg-white px-3 py-2 text-xs shadow-sm md:bottom-4 md:right-4">
-          <Loader2 className="h-3.5 w-3.5 animate-spin text-violet-500" />
-          <span className="font-medium text-zinc-700">PathFinder AI is thinking...</span>
-          <span className="h-2 w-2 animate-pulse rounded-full bg-violet-500" />
+        <div className="fixed bottom-20 right-4 z-[85] rounded-full border border-[var(--border-bright)] bg-[var(--surface)]/95 px-3 py-2 md:bottom-4">
+          <LoadingDots />
         </div>
       ) : null}
     </>

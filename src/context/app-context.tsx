@@ -63,8 +63,9 @@ type AppContextType = {
   scholarships: Scholarship[];
   plannerItems: PlannerScholarship[];
   selectedPlannerId: string | null;
-  setSelectedPlannerId: (id: string) => void;
+  setSelectedPlannerId: (id: string | null) => void;
   addScholarshipToPlanner: (id: string) => void;
+  removeScholarshipFromPlanner: (id: string) => void;
   addTask: (scholarshipId: string, task: Omit<PlannerTask, "id" | "column">) => void;
   moveTask: (
     scholarshipId: string,
@@ -88,7 +89,7 @@ type AppContextType = {
   reviewEssay: (
     text: string,
     scholarshipId: string,
-  ) => Promise<{ locked: boolean; result?: EssayReviewResult }>;
+  ) => Promise<{ result?: EssayReviewResult }>;
   lastEssayReview: StoredEssayReview | null;
 };
 
@@ -336,6 +337,23 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       });
     },
     [pushToast],
+  );
+
+  const removeScholarshipFromPlanner = useCallback(
+    (id: string) => {
+      setPlannerItems((prev) => {
+        const next = prev.filter((item) => item.scholarshipId !== id);
+        if (selectedPlannerId === id) {
+          setSelectedPlannerId(next[0]?.scholarshipId ?? null);
+        }
+        return next;
+      });
+      pushToast({
+        title: "Scholarship removed",
+        tone: "info",
+      });
+    },
+    [pushToast, selectedPlannerId],
   );
 
   const addTask = useCallback(
@@ -763,8 +781,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const reviewEssay = useCallback(
     async (text: string, scholarshipId: string) => {
-      if (!isPremium) return { locked: true };
-
       const scholarship = scholarships.find((s) => s.id === scholarshipId);
       setAiBusyCount((v) => v + 1);
       try {
@@ -803,7 +819,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         setLastEssayReview(payload);
         window.localStorage.setItem(LS_ESSAY_REVIEW_RESULT_KEY, JSON.stringify(payload));
 
-        return { locked: false, result };
+        return { result };
       } catch (error) {
         console.error("[AI] reviewEssay failed", error);
         pushToast({
@@ -811,12 +827,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           description: "Could not get AI feedback right now. Please retry.",
           tone: "info",
         });
-        return { locked: false, result: undefined };
+        return { result: undefined };
       } finally {
         setAiBusyCount((v) => v - 1);
       }
     },
-    [isPremium, pushToast],
+    [pushToast],
   );
 
   const readiness = useMemo(() => calcReadinessScore(profile), [profile]);
@@ -833,6 +849,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       selectedPlannerId,
       setSelectedPlannerId,
       addScholarshipToPlanner,
+      removeScholarshipFromPlanner,
       addTask,
       moveTask,
       updateTaskDone,
@@ -859,6 +876,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       plannerItems,
       selectedPlannerId,
       addScholarshipToPlanner,
+      removeScholarshipFromPlanner,
       addTask,
       moveTask,
       updateTaskDone,
