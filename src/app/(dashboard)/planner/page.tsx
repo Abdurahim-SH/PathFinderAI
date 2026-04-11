@@ -32,6 +32,9 @@ export default function PlannerPage() {
   const [showModal, setShowModal] = useState(false);
   const [weeklyReminder, setWeeklyReminder] = useState(true);
   const [email, setEmail] = useState("malik@example.com");
+  const [telegramReminder, setTelegramReminder] = useState(false);
+  const [telegramBot, setTelegramBot] = useState("@PathFinderReminderBot");
+  const [telegramChatId, setTelegramChatId] = useState("");
   const [aiLoading, setAiLoading] = useState(false);
   const [draft, setDraft] = useState<DraftTask>({ title: "", priority: "Medium" });
   const upcoming = useUpcomingDeadlines();
@@ -54,6 +57,10 @@ export default function PlannerPage() {
 
   const onGenerate = async () => {
     if (!selectedPlannerId) return;
+    console.log("[AI] Generate AI Prep Plan clicked", {
+      source: "planner.generate-plan",
+      scholarshipId: selectedPlannerId,
+    });
     setAiLoading(true);
     await generateAiPlan(selectedPlannerId);
     setAiLoading(false);
@@ -180,8 +187,41 @@ export default function PlannerPage() {
                     <p className="text-sm text-zinc-700">
                       PathFinder will send you a weekly summary every Monday at 9:00 AM with your progress and upcoming deadlines.
                     </p>
-                    <div className="mt-2">
+                    <div className="mt-2 space-y-2">
+                      <label className="flex items-center gap-2 text-sm text-zinc-700">
+                        <input
+                          type="checkbox"
+                          checked
+                          readOnly
+                        />
+                        Email
+                      </label>
                       <Input value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Email address" />
+                      <label className="flex items-center gap-2 text-sm text-zinc-700">
+                        <input
+                          type="checkbox"
+                          checked={telegramReminder}
+                          onChange={(e) => setTelegramReminder(e.target.checked)}
+                        />
+                        Telegram Bot
+                      </label>
+                      {telegramReminder ? (
+                        <div className="space-y-2">
+                          <Input
+                            value={telegramBot}
+                            onChange={(e) => setTelegramBot(e.target.value)}
+                            placeholder="@your_bot_username"
+                          />
+                          <Input
+                            value={telegramChatId}
+                            onChange={(e) => setTelegramChatId(e.target.value)}
+                            placeholder="Telegram chat ID"
+                          />
+                          <p className="text-xs text-zinc-500">
+                            Start a chat with the bot first, then paste your chat ID.
+                          </p>
+                        </div>
+                      ) : null}
                     </div>
                     <p className="mt-2 text-xs text-zinc-500">Next reminder: Monday, 9:00 AM</p>
                     <ul className="mt-2 space-y-1 text-xs text-zinc-600">

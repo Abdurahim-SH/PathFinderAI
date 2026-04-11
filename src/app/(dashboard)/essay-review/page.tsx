@@ -22,7 +22,13 @@ export default function EssayReviewPage() {
   );
 
   const onReview = async () => {
+    console.log("[AI] Review Essay clicked", {
+      source: "essay-review.submit",
+      scholarshipId: selectedScholarship || null,
+      essayLength: essay.length,
+    });
     const response = await reviewEssay(essay, selectedScholarship);
+    console.log("[AI] Review Essay response", response);
     if (response.locked) {
       setLockedModal(true);
       return;

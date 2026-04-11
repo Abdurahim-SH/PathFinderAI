@@ -110,6 +110,10 @@ export default function DiscoverPage() {
   );
 
   const onRunAiMatch = () => {
+    console.log("[AI] Analyze My Matches clicked", {
+      source: "discover.match-banner",
+      profileName: profile?.fullName || null,
+    });
     setOverlayPhase(0);
     setTimeout(() => setOverlayPhase(1), 1000);
     setTimeout(() => setOverlayPhase(2), 2000);

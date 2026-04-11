@@ -4,6 +4,7 @@ import {
   createContext,
   useCallback,
   useContext,
+  useEffect,
   useMemo,
   useState,
 } from "react";
@@ -68,17 +69,20 @@ const aiGeneratedCheveningTemplate = [
   ["Final review and submission", "High"],
 ] as const;
 
+type AiPlanTask = {
+  title?: string;
+  priority?: Priority;
+  dueDate?: string;
+  description?: string;
+  column?: TaskColumn;
+};
+
+type AiPlanResponse = {
+  tasks?: AiPlanTask[];
+};
+
 export function AppProvider({ children }: { children: React.ReactNode }) {
-  const [profile, setProfile] = useState<Profile>(() => {
-    if (typeof window === "undefined") return demoProfile;
-    const raw = window.localStorage.getItem(LS_PROFILE_KEY);
-    if (!raw) return demoProfile;
-    try {
-      return JSON.parse(raw) as Profile;
-    } catch {
-      return demoProfile;
-    }
-  });
+  const [profile, setProfile] = useState<Profile>(demoProfile);
   const [plannerItems, setPlannerItems] =
     useState<PlannerScholarship[]>(starterPlannerItems);
   const [selectedPlannerId, setSelectedPlannerId] = useState<string | null>(
@@ -88,6 +92,16 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [aiBusyCount, setAiBusyCount] = useState(0);
   const [aiMatches, setAiMatches] = useState<Record<string, number>>({});
   const [isPremium, setIsPremium] = useState(false);
+
+  useEffect(() => {
+    const raw = window.localStorage.getItem(LS_PROFILE_KEY);
+    if (!raw) return;
+    try {
+      setProfile(JSON.parse(raw) as Profile);
+    } catch {
+      // Ignore malformed localStorage payload and keep default profile.
+    }
+  }, []);
 
   const pushToast = useCallback((toast: Omit<Toast, "id">) => {
     const id = makeId();
@@ -167,21 +181,24 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const runAiMatch = useCallback(async () => {
     setAiBusyCount((v) => v + 1);
-    await fetch("/api/ai/match", { method: "POST" });
-    await new Promise((resolve) => window.setTimeout(resolve, 1500));
-    const computed = Object.fromEntries(
-      scholarships.map((scholarship) => [
-        scholarship.id,
-        calcScholarshipMatch(profile, scholarship),
-      ]),
-    );
-    setAiMatches(computed);
-    pushToast({
-      title: "AI analysis complete",
-      description: "Analyzed 22 opportunities across 4 categories.",
-      tone: "success",
-    });
-    setAiBusyCount((v) => v - 1);
+    try {
+      await fetch("/api/ai/match", { method: "POST" });
+      await new Promise((resolve) => window.setTimeout(resolve, 1500));
+      const computed = Object.fromEntries(
+        scholarships.map((scholarship) => [
+          scholarship.id,
+          calcScholarshipMatch(profile, scholarship),
+        ]),
+      );
+      setAiMatches(computed);
+      pushToast({
+        title: "AI analysis complete",
+        description: "Analyzed 22 opportunities across 4 categories.",
+        tone: "success",
+      });
+    } finally {
+      setAiBusyCount((v) => v - 1);
+    }
   }, [profile, pushToast]);
 
   const generateAiPlan = useCallback(
@@ -190,83 +207,130 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       if (!scholarship) return;
 
       setAiBusyCount((v) => v + 1);
-      await fetch("/api/ai/plan", { method: "POST" });
-      await new Promise((resolve) => window.setTimeout(resolve, 2000));
+      try {
+        const response = await fetch("/api/ai/plan", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            scholarship: scholarship.name,
+            deadline: scholarship.deadline,
+            profile,
+          }),
+        });
 
-      const deadlineDate = new Date(scholarship.deadline.split(".").reverse().join("-"));
-      const generated: PlannerTask[] = aiGeneratedCheveningTemplate.map(
-        ([title, priority], index) => {
-          const dueDate = new Date(deadlineDate);
-          dueDate.setDate(deadlineDate.getDate() - (60 - index * 7));
-          return {
-            id: makeId(),
-            title,
-            priority: priority as Priority,
-            description: "AI suggested this task based on your selected scholarship.",
-            dueDate: dueDate.toISOString().slice(0, 10),
-            column: "todo",
-          };
-        },
-      );
+        if (!response.ok) {
+          throw new Error(`Plan API failed with status ${response.status}`);
+        }
 
-      setPlannerItems((prev) =>
-        prev.map((item) =>
-          item.scholarshipId === scholarshipId
-            ? {
-                ...item,
-                tasks: [...generated, ...item.tasks.filter((t) => t.column !== "todo")],
-              }
-            : item,
-        ),
-      );
+        const payload = (await response.json()) as AiPlanResponse;
+        const apiTasks = payload.tasks ?? [];
 
-      pushToast({
-        title: "AI prep plan generated",
-        description: "Your To Do column now has a full prep sequence.",
-        tone: "success",
-      });
-      setAiBusyCount((v) => v - 1);
+        const generated: PlannerTask[] =
+          apiTasks.length > 0
+            ? apiTasks.map((task) => ({
+                id: makeId(),
+                title: task.title?.trim() || "Untitled task",
+                priority: task.priority === "High" || task.priority === "Low" ? task.priority : "Medium",
+                description: task.description || "AI suggested this task based on your selected scholarship.",
+                dueDate: task.dueDate,
+                column: task.column === "done" || task.column === "inProgress" ? task.column : "todo",
+              }))
+            : [];
+
+        const deadlineDate = new Date(scholarship.deadline.split(".").reverse().join("-"));
+        const fallbackTasks: PlannerTask[] = aiGeneratedCheveningTemplate.map(
+          ([title, priority], index) => {
+            const dueDate = new Date(deadlineDate);
+            dueDate.setDate(deadlineDate.getDate() - (60 - index * 7));
+            return {
+              id: makeId(),
+              title,
+              priority: priority as Priority,
+              description: "AI suggested this task based on your selected scholarship.",
+              dueDate: dueDate.toISOString().slice(0, 10),
+              column: "todo",
+            };
+          },
+        );
+
+        const nextTodoTasks = generated.length > 0 ? generated : fallbackTasks;
+
+        setPlannerItems((prev) =>
+          prev.map((item) =>
+            item.scholarshipId === scholarshipId
+              ? {
+                  ...item,
+                  tasks: [...nextTodoTasks, ...item.tasks.filter((t) => t.column !== "todo")],
+                }
+              : item,
+          ),
+        );
+
+        pushToast({
+          title: "AI prep plan generated",
+          description: "Your To Do column now has a full prep sequence.",
+          tone: "success",
+        });
+      } catch (error) {
+        console.error("[AI] generateAiPlan failed", error);
+        pushToast({
+          title: "AI plan failed",
+          description: "Could not generate plan from AI. Please try again.",
+          tone: "info",
+        });
+      } finally {
+        setAiBusyCount((v) => v - 1);
+      }
     },
-    [pushToast],
+    [profile, pushToast],
   );
 
   const reviewEssay = useCallback(
     async (text: string, scholarshipId: string) => {
       if (!isPremium) return { locked: true };
 
-      setAiBusyCount((v) => v + 1);
-      await fetch("/api/ai/review", { method: "POST" });
-      await new Promise((resolve) => window.setTimeout(resolve, 2000));
-      setAiBusyCount((v) => v - 1);
-
       const scholarship = scholarships.find((s) => s.id === scholarshipId);
-      const base = Math.min(82, 55 + Math.floor(text.length / 30));
-      const result: EssayReviewResult = {
-        overall: base,
-        authenticity: 20,
-        relevance: scholarship?.fieldHints.includes(profile.fieldOfStudy) ? 22 : 18,
-        clarity: 19,
-        motivation: 21,
-        strengths: [
-          "Strong personal motivation and clear long-term vision.",
-          "Good connection between your background and target program.",
-          "Confident tone with concrete examples.",
-        ],
-        improvements: [
-          "Open with a sharper hook in the first paragraph.",
-          "Use one measurable impact metric from your projects.",
-          "Tighten transitions between paragraphs 2 and 3.",
-        ],
-        fixes: [
-          "Replace general claims with one real achievement sentence.",
-          "Add scholarship-specific phrase showing direct fit.",
-          "Close with timeline: study plan -> post-grad impact in Uzbekistan.",
-        ],
-      };
+      setAiBusyCount((v) => v + 1);
+      try {
+        const response = await fetch("/api/ai/review", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            essay: text,
+            scholarship: scholarship?.name || scholarshipId,
+          }),
+        });
 
-      return { locked: false, result };
+        if (!response.ok) {
+          throw new Error(`Review API failed with status ${response.status}`);
+        }
+
+        const data = (await response.json()) as Partial<EssayReviewResult>;
+        const result: EssayReviewResult = {
+          overall: Number(data.overall ?? 0),
+          authenticity: Number(data.authenticity ?? 0),
+          relevance: Number(data.relevance ?? 0),
+          clarity: Number(data.clarity ?? 0),
+          motivation: Number(data.motivation ?? 0),
+          strengths: Array.isArray(data.strengths) ? data.strengths : [],
+          improvements: Array.isArray(data.improvements) ? data.improvements : [],
+          fixes: Array.isArray(data.fixes) ? data.fixes : [],
+        };
+
+        return { locked: false, result };
+      } catch (error) {
+        console.error("[AI] reviewEssay failed", error);
+        pushToast({
+          title: "Essay review failed",
+          description: "Could not get AI feedback right now. Please retry.",
+          tone: "info",
+        });
+        return { locked: false, result: undefined };
+      } finally {
+        setAiBusyCount((v) => v - 1);
+      }
     },
-    [isPremium, profile.fieldOfStudy],
+    [isPremium, pushToast],
   );
 
   const readiness = useMemo(() => calcReadinessScore(profile), [profile]);

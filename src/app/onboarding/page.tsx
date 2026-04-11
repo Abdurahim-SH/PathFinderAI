@@ -56,16 +56,23 @@ export default function OnboardingPage() {
     router.push("/profile");
   };
 
+  const onModeChange = (nextMode: Mode) => {
+    setMode(nextMode);
+    setError("");
+    setPassword("");
+    setConfirmPassword("");
+    if (nextMode === "login") {
+      setName("");
+    }
+  };
+
   return (
     <main className="flex min-h-screen items-center justify-center bg-gradient-to-b from-indigo-50 to-white p-4">
       <Card className="w-full max-w-md rounded-2xl border-indigo-100 p-6 shadow-md">
         <div className="mb-5 flex rounded-lg bg-zinc-100 p-1">
           <button
             type="button"
-            onClick={() => {
-              setMode("login");
-              setError("");
-            }}
+            onClick={() => onModeChange("login")}
             className={cn(
               "h-9 flex-1 rounded-md text-sm font-medium transition",
               mode === "login"
@@ -77,10 +84,7 @@ export default function OnboardingPage() {
           </button>
           <button
             type="button"
-            onClick={() => {
-              setMode("signup");
-              setError("");
-            }}
+            onClick={() => onModeChange("signup")}
             className={cn(
               "h-9 flex-1 rounded-md text-sm font-medium transition",
               mode === "signup"
@@ -97,38 +101,72 @@ export default function OnboardingPage() {
 
         <form className="mt-6 space-y-3" onSubmit={onSubmit}>
           {mode === "signup" ? (
-            <Input
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="Full name"
-              autoComplete="name"
-            />
+            <div className="space-y-1">
+              <label htmlFor="name" className="block text-xs font-medium text-zinc-700">
+                Full name
+              </label>
+              <Input
+                id="name"
+                name="name"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="John Doe"
+                autoComplete="name"
+                required
+              />
+            </div>
           ) : null}
 
-          <Input
-            type="email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            placeholder="Email address"
-            autoComplete="email"
-          />
+          <div className="space-y-1">
+            <label htmlFor="email" className="block text-xs font-medium text-zinc-700">
+              Email address
+            </label>
+            <Input
+              id="email"
+              name="email"
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="name@example.com"
+              autoComplete="email"
+              required
+            />
+          </div>
 
-          <Input
-            type="password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            placeholder="Password"
-            autoComplete={mode === "login" ? "current-password" : "new-password"}
-          />
+          <div className="space-y-1">
+            <label htmlFor="password" className="block text-xs font-medium text-zinc-700">
+              Password
+            </label>
+            <Input
+              id="password"
+              name="password"
+              type="password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder={mode === "login" ? "Enter your password" : "At least 6 characters"}
+              autoComplete={mode === "login" ? "current-password" : "new-password"}
+              required
+              minLength={mode === "signup" ? 6 : undefined}
+            />
+          </div>
 
           {mode === "signup" ? (
-            <Input
-              type="password"
-              value={confirmPassword}
-              onChange={(e) => setConfirmPassword(e.target.value)}
-              placeholder="Confirm password"
-              autoComplete="new-password"
-            />
+            <div className="space-y-1">
+              <label htmlFor="confirm-password" className="block text-xs font-medium text-zinc-700">
+                Confirm password
+              </label>
+              <Input
+                id="confirm-password"
+                name="confirm-password"
+                type="password"
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
+                placeholder="Re-enter your password"
+                autoComplete="new-password"
+                required
+                minLength={6}
+              />
+            </div>
           ) : null}
 
           {error ? (
