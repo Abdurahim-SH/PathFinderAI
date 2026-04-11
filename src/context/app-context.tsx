@@ -454,11 +454,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       });
 
       if (!response.ok) {
-        let errBody: unknown;
-        try {
-          errBody = await response.json();
-        } catch {
-          errBody = await response.text();
+        const errorText = await response.text();
+        let errBody: unknown = errorText || null;
+        if (errorText) {
+          try {
+            errBody = JSON.parse(errorText);
+          } catch {
+            // Keep plain text body when backend did not return JSON.
+          }
         }
         console.log("[OpenAI] Analyze matches — error response:", response.status, errBody);
         if (runId !== matchRunCounterRef.current) return false;
