@@ -105,7 +105,7 @@ export function calcReadinessScore(profile: Profile): {
     );
   if (breakdown[1].value === 0)
     tips.push(
-      "Add an official test score (IELTS, TOEFL, etc.) to unlock more scholarships.",
+      "Add an official test score (IELTS, TOEFL, etc.) to improve your scholarship recommendations.",
     );
   if (breakdown[2].value === 0)
     tips.push("Complete your academic background by adding your institution.");

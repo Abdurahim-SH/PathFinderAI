@@ -88,7 +88,7 @@ type AppContextType = {
   reviewEssay: (
     text: string,
     scholarshipId: string,
-  ) => Promise<{ locked: boolean; result?: EssayReviewResult }>;
+  ) => Promise<{ result?: EssayReviewResult }>;
   lastEssayReview: StoredEssayReview | null;
 };
 
@@ -760,8 +760,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const reviewEssay = useCallback(
     async (text: string, scholarshipId: string) => {
-      if (!isPremium) return { locked: true };
-
       const scholarship = scholarships.find((s) => s.id === scholarshipId);
       setAiBusyCount((v) => v + 1);
       try {
@@ -800,7 +798,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         setLastEssayReview(payload);
         window.localStorage.setItem(LS_ESSAY_REVIEW_RESULT_KEY, JSON.stringify(payload));
 
-        return { locked: false, result };
+        return { result };
       } catch (error) {
         console.error("[AI] reviewEssay failed", error);
         pushToast({
@@ -808,12 +806,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           description: "Could not get AI feedback right now. Please retry.",
           tone: "info",
         });
-        return { locked: false, result: undefined };
+        return { result: undefined };
       } finally {
         setAiBusyCount((v) => v - 1);
       }
     },
-    [isPremium, pushToast],
+    [pushToast],
   );
 
   const readiness = useMemo(() => calcReadinessScore(profile), [profile]);

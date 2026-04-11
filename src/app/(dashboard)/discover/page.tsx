@@ -2,12 +2,10 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import {
   Check,
   ChevronDown,
   ChevronRight,
-  Lock,
   Plus,
   Search,
   Sparkles,
@@ -17,6 +15,7 @@ import {
   Zap,
 } from "lucide-react";
 import { Button } from "@/components/ui";
+import { DiscoverSkeletonCard, LoadingDots, PremiumAiOverlay } from "@/components/loading-views";
 import { useApp } from "@/context/app-context";
 import { competitions, fellowships, programs } from "@/lib/data";
 import type { Competition, Fellowship, Profile, Program, Scholarship } from "@/lib/types";
@@ -28,12 +27,119 @@ type DisplayProgram = Program & { officialUrl?: string };
 type DisplayCompetition = Competition & { officialUrl?: string };
 type DisplayFellowship = Fellowship & { officialUrl?: string };
 
+const BASE_SCHOLARSHIPS: DisplayScholarship[] = [
+  {
+    id: "chevening",
+    name: "Chevening Scholarship",
+    country: "UK",
+    flag: "🇬🇧",
+    funding: "Full funding ~£18,000",
+    deadline: "05.11.2026",
+    degree: "Masters",
+    tags: ["Masters", "Any nationality"],
+    fieldHints: ["Business", "Leadership"],
+    languageHints: ["English B2", "IELTS 6.5+"],
+    officialUrl: "https://www.chevening.org",
+  },
+  {
+    id: "erasmus-mundus",
+    name: "Erasmus Mundus",
+    country: "EU",
+    flag: "🇪🇺",
+    funding: "Full funding ~€1,400/month",
+    deadline: "15.01.2027",
+    degree: "Masters",
+    tags: ["Masters", "Any nationality"],
+    fieldHints: ["Any field", "Interdisciplinary"],
+    languageHints: ["English B2", "IELTS 6.5+"],
+    officialUrl: "https://www.eacea.ec.europa.eu/scholarships/emjmd-catalogue_en",
+  },
+  {
+    id: "daad",
+    name: "DAAD Scholarship",
+    country: "Germany",
+    flag: "🇩🇪",
+    funding: "€850/month",
+    deadline: "15.10.2026",
+    degree: "Masters/PhD",
+    tags: ["Masters", "PhD", "Any nationality"],
+    fieldHints: ["Engineering", "Science"],
+    languageHints: ["English B2", "German B1+"],
+    officialUrl: "https://www.daad.de/en/study-and-research-in-germany/scholarships/",
+  },
+  {
+    id: "holland",
+    name: "Holland Scholarship",
+    country: "Netherlands",
+    flag: "🇳🇱",
+    funding: "€5,000 one-time",
+    deadline: "01.05.2026",
+    degree: "Bachelor/Masters",
+    tags: ["Bachelor", "Masters", "Non-EU"],
+    fieldHints: ["Any field", "Business"],
+    languageHints: ["English B2", "IELTS 6.0+"],
+    officialUrl: "https://www.studyinnl.org/finances/holland-scholarship",
+  },
+  {
+    id: "eyuf",
+    name: "EYUF Scholarship",
+    country: "Uzbekistan",
+    flag: "🇺🇿",
+    funding: "Up to $38,500/yr",
+    deadline: "24.04.2026",
+    degree: "Bachelor/Masters",
+    tags: ["Bachelor", "Masters", "Uzbek citizens"],
+    fieldHints: ["Any field", "Business"],
+    languageHints: ["Uzbek", "English B1+"],
+    officialUrl: "https://eyuf.uz/",
+  },
+  {
+    id: "jean-monnet",
+    name: "Jean Monnet Scholarship",
+    country: "EU",
+    flag: "🇪🇺",
+    funding: "€12,000/yr",
+    deadline: "01.03.2027",
+    degree: "Masters",
+    tags: ["Masters", "Any nationality"],
+    fieldHints: ["Policy", "European studies"],
+    languageHints: ["English B2", "English C1"],
+    officialUrl: "https://www.ab.gov.tr/jean-monnet-scholarship-programme_51924_en.html",
+  },
+  {
+    id: "gks",
+    name: "Global Korea Scholarship",
+    country: "South Korea",
+    flag: "🇰🇷",
+    funding: "Full funding",
+    deadline: "01.03.2027",
+    degree: "Bachelor/Masters",
+    tags: ["Bachelor", "Masters", "Any nationality"],
+    fieldHints: ["Any field", "STEM"],
+    languageHints: ["English B2", "TOPIK optional"],
+    officialUrl: "https://www.studyinkorea.go.kr/",
+  },
+  {
+    id: "fulbright",
+    name: "Fulbright Scholarship",
+    country: "USA",
+    flag: "🇺🇸",
+    funding: "Full funding",
+    deadline: "15.10.2026",
+    degree: "Masters/PhD",
+    tags: ["Masters", "PhD", "Non-US citizens"],
+    fieldHints: ["Any field", "Leadership"],
+    languageHints: ["English C1", "TOEFL/IELTS"],
+    officialUrl: "https://foreign.fulbrightonline.org/",
+  },
+];
+
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
 function matchBadgeCls(n: number) {
-  if (n >= 80) return "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200";
-  if (n >= 60) return "bg-amber-50 text-amber-700 ring-1 ring-amber-200";
-  return "bg-zinc-100 text-zinc-500 ring-1 ring-zinc-200";
+  if (n >= 80) return "border border-[var(--green)]/40 bg-[rgba(52,211,153,0.12)] text-[var(--green)]";
+  if (n >= 60) return "border border-[var(--yellow)]/40 bg-[rgba(251,191,36,0.12)] text-[var(--yellow)]";
+  return "border border-[var(--border)] bg-[var(--surface-2)] text-[var(--text-secondary)]";
 }
 
 function smartDeadline(days: number, deadline: string): { label: string; cls: string } {
@@ -42,14 +148,14 @@ function smartDeadline(days: number, deadline: string): { label: string; cls: st
     nd.setFullYear(nd.getFullYear() + 1);
     return {
       label: `Closed — next cycle expected ${nd.toLocaleDateString("en-GB", { month: "short", year: "numeric" })}`,
-      cls: "text-zinc-400",
+      cls: "text-[var(--text-dim)]",
     };
   }
-  if (days < 30) return { label: `Closes in ${days} days`, cls: "font-medium text-red-500" };
+  if (days < 30) return { label: `Closes in ${days} days`, cls: "font-medium text-[var(--red)]" };
   if (days < 60)
-    return { label: `Closing soon — ${days} days left`, cls: "font-medium text-amber-500" };
-  if (days < 120) return { label: `Closes in ${days} days`, cls: "text-emerald-600" };
-  return { label: `Closes in ~${Math.round(days / 30)} months`, cls: "text-emerald-600" };
+    return { label: `Closing soon — ${days} days left`, cls: "font-medium text-[var(--yellow)]" };
+  if (days < 120) return { label: `Closes in ${days} days`, cls: "text-[var(--green)]" };
+  return { label: `Closes in ~${Math.round(days / 30)} months`, cls: "text-[var(--green)]" };
 }
 
 function toUiDeadline(deadlineIso?: string, deadlineRaw?: string): string {
@@ -84,7 +190,6 @@ function countryFlag(country?: string) {
 // ─── Page ────────────────────────────────────────────────────────────────────
 
 export default function DiscoverPage() {
-  const router = useRouter();
   const {
     scholarships,
     aiMatchOpportunities,
@@ -176,16 +281,29 @@ export default function DiscoverPage() {
     [aiMatchOpportunities],
   );
 
-  const displayScholarships: DisplayScholarship[] = hasApiOpportunities ? apiScholarships : scholarships;
+  const displayScholarships: DisplayScholarship[] = useMemo(() => {
+    const byId = new Map<string, DisplayScholarship>();
+    const byName = new Map<string, string>();
+    for (const item of BASE_SCHOLARSHIPS) {
+      byId.set(item.id, item);
+      byName.set(item.name.trim().toLowerCase(), item.id);
+    }
+    if (hasApiOpportunities) {
+      for (const item of apiScholarships) {
+        const normalized = item.name.trim().toLowerCase();
+        const existingId = byName.get(normalized);
+        if (existingId) {
+          byId.set(existingId, { ...byId.get(existingId)!, ...item, id: existingId });
+          continue;
+        }
+        byId.set(item.id, item);
+      }
+    }
+    return Array.from(byId.values());
+  }, [apiScholarships, hasApiOpportunities]);
   const displayPrograms: DisplayProgram[] = hasApiOpportunities ? apiPrograms : programs;
   const displayCompetitions: DisplayCompetition[] = hasApiOpportunities ? apiCompetitions : competitions;
   const displayFellowships: DisplayFellowship[] = hasApiOpportunities ? apiFellowships : fellowships;
-
-  const opportunityCount =
-    displayScholarships.length +
-    displayPrograms.length +
-    displayCompetitions.length +
-    displayFellowships.length;
 
   const [activeTab, setActiveTab] = useState<TabId>("scholarships");
   const [search, setSearch] = useState("");
@@ -370,9 +488,7 @@ export default function DiscoverPage() {
 
   return (
     <div className="space-y-4 pb-8">
-      {isMatchLoading && overlayPhase !== null && (
-        <AiOverlay phase={overlayPhase} opportunityCount={opportunityCount} />
-      )}
+      {isMatchLoading && overlayPhase !== null && <PremiumAiOverlay variant="match" />}
 
       <MatchBanner
         isProfileComplete={isProfileComplete}
@@ -387,35 +503,35 @@ export default function DiscoverPage() {
       {/* ── Search ── */}
       <div className="space-y-1.5">
         <div className="relative">
-          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400" />
+          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-dim)]" />
           <input
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search by name, country, or field…"
-            className="w-full rounded-xl border border-zinc-200 bg-white py-2.5 pl-9 pr-10 text-sm shadow-sm outline-none placeholder:text-zinc-400 focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100/60"
+            className="h-11 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] py-2.5 pl-9 pr-10 text-sm text-[var(--text-primary)] outline-none placeholder:text-[var(--text-dim)] focus:border-[var(--accent)]"
           />
           {search && (
             <button
               type="button"
               onClick={() => setSearch("")}
-              className="absolute right-3 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-zinc-600"
+              className="absolute right-3 top-1/2 -translate-y-1/2 text-[var(--text-dim)] hover:text-[var(--text-secondary)]"
             >
               <X className="h-4 w-4" />
             </button>
           )}
         </div>
         {search && totalSearchCount !== null && (
-          <p className="pl-1 text-xs text-zinc-500">
+          <p className="pl-1 text-xs text-[var(--text-secondary)]">
             Showing{" "}
-            <span className="font-semibold text-zinc-700">{totalSearchCount}</span> result
+            <span className="font-semibold text-[var(--text-primary)]">{totalSearchCount}</span> result
             {totalSearchCount !== 1 ? "s" : ""} across all categories
           </p>
         )}
       </div>
 
       {/* ── Tabs ── */}
-      <div className="border-b border-zinc-200">
+      <div className="border-b border-[var(--border)]">
         <div className="flex">
           {tabs.map((tab) => (
             <button
@@ -423,19 +539,19 @@ export default function DiscoverPage() {
               type="button"
               onClick={() => setActiveTab(tab.id)}
               className={cn(
-                "relative px-4 py-2.5 text-sm font-medium transition",
+                "relative px-4 py-2.5 text-sm font-medium transition-all duration-150",
                 activeTab === tab.id
-                  ? "text-indigo-700 after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:bg-indigo-500"
-                  : "text-zinc-500 hover:text-zinc-800",
+                  ? "text-[var(--text-primary)] after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:bg-[var(--accent)]"
+                  : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]",
               )}
             >
               {tab.label}
               <span
                 className={cn(
-                  "ml-1.5 rounded-full px-1.5 py-0.5 text-[10px]",
+                  "ml-1.5 rounded-full border px-1.5 py-0.5 text-[10px]",
                   activeTab === tab.id
-                    ? "bg-indigo-100 text-indigo-700"
-                    : "bg-zinc-100 text-zinc-500",
+                    ? "border-[var(--accent)] bg-[var(--accent-dim)] text-[var(--accent-bright)]"
+                    : "border-[var(--border)] bg-[var(--surface-2)] text-[var(--text-secondary)]",
                 )}
               >
                 {tab.count}
@@ -463,24 +579,23 @@ export default function DiscoverPage() {
       )}
 
       {/* ── Content ── */}
-      {!isProfileComplete ? (
-        <EmptyState scholarships={scholarships} onGoToProfile={() => router.push("/profile")} />
-      ) : (
-        <>
+      <>
           {activeTab === "scholarships" && (
             <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-              {filteredScholarships.map((s) => (
-                <ScholarshipCard
-                  key={s.id}
-                  scholarship={s}
-                  match={aiMatches[s.id]}
-                  hasMatches={hasMatches}
-                  onAdd={() => addScholarshipToPlanner(s.id)}
-                  officialUrl={s.officialUrl}
-                />
-              ))}
+              {isMatchLoading
+                ? new Array(6).fill(0).map((_, index) => <DiscoverSkeletonCard key={`discover-skeleton-${index}`} />)
+                : filteredScholarships.map((s) => (
+                    <ScholarshipCard
+                      key={s.id}
+                      scholarship={s}
+                      match={aiMatches[s.id]}
+                      hasMatches={hasMatches}
+                      onAdd={() => addScholarshipToPlanner(s.id)}
+                      officialUrl={s.officialUrl}
+                    />
+                  ))}
               {filteredScholarships.length === 0 && (
-                <p className="col-span-full py-12 text-center text-sm text-zinc-400">
+                <p className="col-span-full py-12 text-center text-sm text-[var(--text-secondary)]">
                   No scholarships match your current filters.
                 </p>
               )}
@@ -528,47 +643,7 @@ export default function DiscoverPage() {
               ))}
             </div>
           )}
-        </>
-      )}
-    </div>
-  );
-}
-
-// ─── AI Overlay ───────────────────────────────────────────────────────────────
-
-function AiOverlay({
-  phase,
-  opportunityCount,
-}: {
-  phase: number;
-  opportunityCount: number;
-}) {
-  const messages = [
-    "Reading your profile…",
-    `Scanning ${opportunityCount} opportunities across 4 categories…`,
-    "Ranking by your probability of winning…",
-  ];
-  return (
-    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-zinc-900/75 backdrop-blur-sm">
-      <div className="w-full max-w-sm rounded-2xl bg-white px-8 py-10 text-center shadow-2xl">
-        <div className="mx-auto mb-5 flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-indigo-500 to-violet-600 shadow-lg">
-          <Sparkles className="h-7 w-7 animate-pulse text-white" />
-        </div>
-        <h3 className="text-xl font-bold text-zinc-900">PathFinder AI</h3>
-        <p className="mt-0.5 text-sm text-zinc-500">
-          Matching you with your best opportunities
-        </p>
-        <p className="mt-6 h-5 text-sm font-medium text-indigo-700 transition-all duration-500">
-          {messages[phase]}
-        </p>
-        <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-zinc-100">
-          <div
-            className="h-full rounded-full bg-gradient-to-r from-indigo-500 to-violet-500 transition-all duration-700 ease-out"
-            style={{ width: `${((phase + 1) / 3) * 100}%` }}
-          />
-        </div>
-        <p className="mt-1.5 text-xs text-zinc-400">Step {phase + 1} of 3</p>
-      </div>
+      </>
     </div>
   );
 }
@@ -603,10 +678,10 @@ function MatchBanner({
       : null;
 
   return (
-    <div className="rounded-xl border border-indigo-100 bg-gradient-to-br from-indigo-50 via-white to-violet-50/60 p-5 shadow-sm">
+    <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5">
       <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
         <div className="space-y-1.5 md:flex-1">
-          <h1 className="text-xl font-bold text-zinc-900">
+          <h1 className="text-[28px] font-semibold text-[var(--text-primary)]">
             {hasMatches
               ? `PathFinder found ${strongMatchCount} strong match${strongMatchCount !== 1 ? "es" : ""} for you`
               : isProfileComplete
@@ -615,38 +690,38 @@ function MatchBanner({
           </h1>
 
           {isProfileComplete ? (
-            <p className="text-sm text-zinc-600">
+            <p className="text-sm text-[var(--text-secondary)]">
               Based on your profile
               {fieldLabel ? (
                 <>
                   {" — "}
-                  <span className="font-medium text-zinc-800">{fieldLabel}</span>
+                  <span className="font-medium text-[var(--text-primary)]">{fieldLabel}</span>
                 </>
               ) : null}
               {profile.gpa ? (
                 <>
                   {", GPA "}
-                  <span className="font-medium text-zinc-800">{profile.gpa}</span>
+                  <span className="font-medium text-[var(--text-primary)]">{profile.gpa}</span>
                 </>
               ) : null}
               {testLabel ? (
                 <>
                   {", "}
-                  <span className="font-medium text-zinc-800">{testLabel}</span>
+                  <span className="font-medium text-[var(--text-primary)]">{testLabel}</span>
                 </>
               ) : null}
               {countryLabel ? (
                 <>
                   {", "}
-                  <span className="font-medium text-zinc-800">{countryLabel}</span>
+                  <span className="font-medium text-[var(--text-primary)]">{countryLabel}</span>
                 </>
               ) : null}
             </p>
           ) : (
-            <p className="text-sm text-zinc-600">
+            <p className="text-sm text-[var(--text-secondary)]">
               <Link
                 href="/profile"
-                className="font-medium text-indigo-600 underline-offset-2 hover:underline"
+                className="font-medium text-[var(--accent-bright)] underline-offset-2 hover:underline"
               >
                 Complete your profile
               </Link>{" "}
@@ -655,7 +730,7 @@ function MatchBanner({
           )}
 
           {hasMatches && lastAiMatchAt != null && (
-            <p className="text-xs text-zinc-400">
+            <p className="text-xs text-[var(--text-dim)]">
               Last analyzed:{" "}
               {new Date(lastAiMatchAt).toLocaleString(undefined, {
                 dateStyle: "medium",
@@ -670,14 +745,16 @@ function MatchBanner({
           type="button"
           onClick={onRunMatch}
           disabled={isRunning}
-          className="flex w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 px-7 py-3 text-sm font-semibold text-white shadow-md shadow-indigo-200/60 transition hover:bg-indigo-700 hover:shadow-lg hover:shadow-indigo-200 active:scale-[0.98] md:w-auto"
+          className="flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-[var(--accent)] px-7 py-3 text-sm font-semibold text-white transition-all duration-150 hover:scale-[1.01] hover:bg-[var(--accent-bright)] active:scale-[0.98] md:w-auto"
         >
-          <Sparkles className="h-4 w-4" />
-          {isRunning
-            ? "Analyzing..."
-            : hasMatches
-              ? "Re-analyze My Matches"
-              : "Analyze My Matches"}
+          {isRunning ? (
+            <LoadingDots className="min-h-4" />
+          ) : (
+            <>
+              <Sparkles className="h-4 w-4" />
+              {hasMatches ? "Re-analyze My Matches" : "Analyze My Matches"}
+            </>
+          )}
         </button>
       </div>
     </div>
@@ -713,14 +790,14 @@ function FilterBar({
 }) {
   const chipCls = (active: boolean) =>
     cn(
-      "rounded-full border px-3 py-1.5 text-xs font-medium transition",
+      "rounded-full border px-3 py-1.5 text-xs font-medium transition-all duration-150",
       active
-        ? "border-indigo-300 bg-indigo-100 text-indigo-700"
-        : "border-zinc-200 bg-white text-zinc-600 hover:bg-zinc-50",
+        ? "border-[var(--accent)] bg-[var(--accent-dim)] text-[var(--accent-bright)]"
+        : "border-[var(--border)] bg-[var(--surface-2)] text-[var(--text-secondary)] hover:border-[var(--border-bright)]",
     );
 
   return (
-    <div className="flex flex-wrap items-center gap-2 rounded-xl border border-zinc-200 bg-white px-3 py-2.5 shadow-sm">
+    <div className="no-scrollbar flex flex-nowrap items-center gap-2 overflow-x-auto rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2.5">
       {/* Country — multi-select searchable dropdown */}
       <MultiDropdown
         label="Country"
@@ -747,7 +824,7 @@ function FilterBar({
       />
 
       {/* Divider */}
-      <span className="h-5 w-px bg-zinc-200" />
+      <span className="h-5 w-px bg-[var(--border)]" />
 
       {/* Status chips */}
       {["All", "Open", "Closing Soon"].map((s) => (
@@ -762,17 +839,17 @@ function FilterBar({
       ))}
 
       {/* Divider */}
-      <span className="h-5 w-px bg-zinc-200" />
+      <span className="h-5 w-px bg-[var(--border)]" />
 
       {/* Matched only toggle */}
       <button
         type="button"
         onClick={() => hasAnyMatches && setShowOnlyMatches(!showOnlyMatches)}
         className={cn(
-          "flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition",
+          "flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition-all duration-150",
           showOnlyMatches && hasAnyMatches
-            ? "border-violet-300 bg-violet-50 text-violet-700"
-            : "border-zinc-200 bg-white text-zinc-500",
+            ? "border-[var(--accent)] bg-[var(--accent-dim)] text-[var(--accent-bright)]"
+            : "border-[var(--border)] bg-[var(--surface-2)] text-[var(--text-secondary)]",
           !hasAnyMatches && "cursor-not-allowed opacity-40",
         )}
         title={hasAnyMatches ? undefined : "Run AI match first"}
@@ -783,7 +860,7 @@ function FilterBar({
         <span
           className={cn(
             "relative ml-0.5 flex h-4 w-7 items-center rounded-full transition-colors",
-            showOnlyMatches && hasAnyMatches ? "bg-violet-500" : "bg-zinc-300",
+            showOnlyMatches && hasAnyMatches ? "bg-[var(--accent)]" : "bg-[var(--border-bright)]",
           )}
         >
           <span
@@ -846,10 +923,10 @@ function MultiDropdown({
         type="button"
         onClick={() => setOpen(!open)}
         className={cn(
-          "flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-sm font-medium transition",
+          "flex min-h-11 items-center gap-1.5 rounded-lg border px-3 py-1.5 text-sm font-medium transition-all duration-150",
           isActive || open
-            ? "border-indigo-300 bg-indigo-50 text-indigo-700"
-            : "border-zinc-200 bg-white text-zinc-700 hover:border-zinc-300 hover:bg-zinc-50",
+            ? "border-[var(--accent)] bg-[var(--accent-dim)] text-[var(--accent-bright)]"
+            : "border-[var(--border)] bg-[var(--surface-2)] text-[var(--text-secondary)] hover:border-[var(--border-bright)] hover:text-[var(--text-primary)]",
         )}
       >
         {isActive ? `${label} (${selectedValues.length})` : label}
@@ -859,16 +936,16 @@ function MultiDropdown({
       </button>
 
       {open && (
-        <div className="absolute left-0 top-full z-40 mt-1.5 w-52 overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-lg">
+        <div className="absolute left-0 top-full z-40 mt-1.5 w-52 overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)]">
           {searchable && (
-            <div className="border-b border-zinc-100 p-2">
+            <div className="border-b border-[var(--border)] p-2">
               <input
                 autoFocus
                 type="text"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Search…"
-                className="w-full rounded-lg border border-zinc-200 px-2.5 py-1.5 text-xs outline-none focus:border-indigo-400"
+                className="h-9 w-full rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-2.5 py-1.5 text-xs text-[var(--text-primary)] outline-none placeholder:text-[var(--text-dim)] focus:border-[var(--accent)]"
               />
             </div>
           )}
@@ -880,16 +957,16 @@ function MultiDropdown({
               className={cn(
                 "flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm transition",
                 selectedValues.length === 0
-                  ? "bg-indigo-50 text-indigo-700"
-                  : "text-zinc-600 hover:bg-zinc-50",
+                  ? "bg-[var(--accent-dim)] text-[var(--accent-bright)]"
+                  : "text-[var(--text-secondary)] hover:bg-[var(--surface-2)]",
               )}
             >
               <span
                 className={cn(
                   "flex h-4 w-4 shrink-0 items-center justify-center rounded-full border transition",
                   selectedValues.length === 0
-                    ? "border-indigo-500 bg-indigo-500"
-                    : "border-zinc-300",
+                    ? "border-[var(--accent)] bg-[var(--accent)]"
+                    : "border-[var(--border-bright)]",
                 )}
               >
                 {selectedValues.length === 0 && <Check className="h-2.5 w-2.5 text-white" />}
@@ -906,13 +983,17 @@ function MultiDropdown({
                   onClick={() => toggle(opt)}
                   className={cn(
                     "flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm transition",
-                    sel ? "bg-indigo-50 text-indigo-700" : "text-zinc-700 hover:bg-zinc-50",
+                    sel
+                      ? "bg-[var(--accent-dim)] text-[var(--accent-bright)]"
+                      : "text-[var(--text-secondary)] hover:bg-[var(--surface-2)]",
                   )}
                 >
                   <span
                     className={cn(
                       "flex h-4 w-4 shrink-0 items-center justify-center rounded border transition",
-                      sel ? "border-indigo-500 bg-indigo-500" : "border-zinc-300 bg-white",
+                      sel
+                        ? "border-[var(--accent)] bg-[var(--accent)]"
+                        : "border-[var(--border-bright)] bg-[var(--surface)]",
                     )}
                   >
                     {sel && <Check className="h-2.5 w-2.5 text-white" />}
@@ -961,10 +1042,10 @@ function SingleDropdown({
         type="button"
         onClick={() => setOpen(!open)}
         className={cn(
-          "flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-sm font-medium transition",
+          "flex min-h-11 items-center gap-1.5 rounded-lg border px-3 py-1.5 text-sm font-medium transition-all duration-150",
           isActive || open
-            ? "border-indigo-300 bg-indigo-50 text-indigo-700"
-            : "border-zinc-200 bg-white text-zinc-700 hover:border-zinc-300 hover:bg-zinc-50",
+            ? "border-[var(--accent)] bg-[var(--accent-dim)] text-[var(--accent-bright)]"
+            : "border-[var(--border)] bg-[var(--surface-2)] text-[var(--text-secondary)] hover:border-[var(--border-bright)] hover:text-[var(--text-primary)]",
         )}
       >
         {isActive ? `${label}: ${value}` : label}
@@ -974,7 +1055,7 @@ function SingleDropdown({
       </button>
 
       {open && (
-        <div className="absolute left-0 top-full z-40 mt-1.5 w-44 overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-lg">
+        <div className="absolute left-0 top-full z-40 mt-1.5 w-44 overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)]">
           <div className="p-1">
             {["", ...options].map((opt) => {
               const sel = value === opt;
@@ -986,13 +1067,15 @@ function SingleDropdown({
                   onClick={() => { onChange(opt); setOpen(false); }}
                   className={cn(
                     "flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm transition",
-                    sel ? "bg-indigo-50 text-indigo-700" : "text-zinc-700 hover:bg-zinc-50",
+                    sel
+                      ? "bg-[var(--accent-dim)] text-[var(--accent-bright)]"
+                      : "text-[var(--text-secondary)] hover:bg-[var(--surface-2)]",
                   )}
                 >
                   <span
                     className={cn(
                       "flex h-4 w-4 shrink-0 items-center justify-center rounded-full border transition",
-                      sel ? "border-indigo-500 bg-indigo-500" : "border-zinc-300",
+                      sel ? "border-[var(--accent)] bg-[var(--accent)]" : "border-[var(--border-bright)]",
                     )}
                   >
                     {sel && <Check className="h-2.5 w-2.5 text-white" />}
@@ -1013,14 +1096,9 @@ function SingleDropdown({
 function UrgencyRibbon({ days }: { days: number }) {
   if (days < 0 || days >= 30) return null;
   return (
-    <div
-      className={cn(
-        "flex items-center gap-1.5 px-4 py-1.5 text-xs font-semibold text-white",
-        days < 7 ? "bg-red-500" : "bg-amber-500",
-      )}
-    >
-      <Zap className="h-3 w-3" />⚡ Closes in {days} day{days !== 1 ? "s" : ""}
-    </div>
+    <span className="absolute right-3 top-3 z-10 rounded-full border border-[var(--red)]/40 bg-[rgba(248,113,113,0.12)] px-2.5 py-1 text-[11px] font-medium text-[var(--red)]">
+      ⚡ {days} days left
+    </span>
   );
 }
 
@@ -1036,18 +1114,12 @@ function MatchBadge({
   if (match !== undefined) {
     return (
       <span className={cn("rounded-full px-2.5 py-1 text-xs font-semibold", matchBadgeCls(match))}>
+        <span className="mr-1 inline-block h-1.5 w-1.5 rounded-full bg-current" />
         {match}% match
       </span>
     );
   }
-  if (!hasMatches) {
-    return (
-      <span className="flex items-center gap-1 rounded-full bg-zinc-100 px-2 py-1 text-xs text-zinc-400 ring-1 ring-zinc-200">
-        <Lock className="h-3 w-3" />
-        Match
-      </span>
-    );
-  }
+  if (!hasMatches) return null;
   return null;
 }
 
@@ -1070,7 +1142,7 @@ function ScholarshipCard({
   const { label: deadlineLabel, cls: deadlineCls } = smartDeadline(days, scholarship.deadline);
 
   return (
-    <div className="relative flex flex-col overflow-hidden rounded-xl bg-white shadow-sm ring-1 ring-zinc-200/60 transition hover:shadow-md hover:ring-zinc-300">
+    <div className="relative flex flex-col overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)] transition-all duration-200 hover:-translate-y-[1px] hover:border-[var(--border-bright)]">
       <UrgencyRibbon days={days} />
 
       <div className="absolute right-3 top-3">
@@ -1078,20 +1150,20 @@ function ScholarshipCard({
       </div>
 
       <div className="flex flex-1 flex-col p-4">
-        <h3 className="pr-20 text-[15px] font-semibold leading-snug text-zinc-900">
+        <h3 className="pr-20 text-[15px] font-semibold leading-snug text-[var(--text-primary)]">
           {scholarship.name}
         </h3>
-        <p className="mt-1 text-sm text-zinc-500">
+        <p className="mt-1 text-sm text-[var(--text-secondary)]">
           {scholarship.flag} {scholarship.country}
         </p>
-        <p className="mt-2 text-sm font-medium text-zinc-800">{scholarship.funding}</p>
+        <p className="mt-2 text-sm font-medium text-[var(--text-primary)]">{scholarship.funding}</p>
         <p className={cn("mt-1 text-xs", deadlineCls)}>{deadlineLabel}</p>
 
         <div className="mt-3 flex flex-wrap gap-1">
           {scholarship.tags.map((tag) => (
             <span
               key={tag}
-              className="rounded-full border border-zinc-200 bg-zinc-50 px-2 py-0.5 text-[11px] text-zinc-600"
+              className="rounded-full border border-[var(--border)] bg-[var(--surface-2)] px-2.5 py-0.5 text-[11px] text-[var(--text-secondary)]"
             >
               {tag}
             </span>
@@ -1137,7 +1209,7 @@ function ProgramCard({
   const { label: deadlineLabel, cls: deadlineCls } = smartDeadline(days, program.deadline);
 
   return (
-    <div className="relative flex flex-col overflow-hidden rounded-xl bg-white shadow-sm ring-1 ring-zinc-200/60 transition hover:shadow-md hover:ring-zinc-300">
+    <div className="relative flex flex-col overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)] transition-all duration-200 hover:-translate-y-[1px] hover:border-[var(--border-bright)]">
       <UrgencyRibbon days={days} />
 
       <div className="absolute right-3 top-3">
@@ -1145,23 +1217,23 @@ function ProgramCard({
       </div>
 
       <div className="flex flex-1 flex-col p-4">
-        <h3 className="pr-20 text-[15px] font-semibold leading-snug text-zinc-900">
+        <h3 className="pr-20 text-[15px] font-semibold leading-snug text-[var(--text-primary)]">
           {program.name}
         </h3>
-        <p className="mt-1 text-sm text-zinc-500">
+        <p className="mt-1 text-sm text-[var(--text-secondary)]">
           {program.flag} {program.country}
         </p>
-        <div className="mt-2 flex flex-wrap gap-x-4 gap-y-0.5 text-sm text-zinc-700">
+        <div className="mt-2 flex flex-wrap gap-x-4 gap-y-0.5 text-sm text-[var(--text-secondary)]">
           <span>⏱ {program.duration}</span>
           <span>📚 {program.field}</span>
         </div>
-        <p className="mt-1 text-sm font-medium text-indigo-700">{program.funding}</p>
+        <p className="mt-1 text-sm font-medium text-[var(--accent-bright)]">{program.funding}</p>
         <p className={cn("mt-1.5 text-xs", deadlineCls)}>{deadlineLabel}</p>
         <div className="mt-3 flex flex-wrap gap-1">
           {program.tags.map((tag) => (
             <span
               key={tag}
-              className="rounded-full border border-zinc-200 bg-zinc-50 px-2 py-0.5 text-[11px] text-zinc-600"
+              className="rounded-full border border-[var(--border)] bg-[var(--surface-2)] px-2.5 py-0.5 text-[11px] text-[var(--text-secondary)]"
             >
               {tag}
             </span>
@@ -1202,7 +1274,7 @@ function CompetitionCard({
   const { label: deadlineLabel, cls: deadlineCls } = smartDeadline(days, competition.deadline);
 
   return (
-    <div className="relative flex flex-col overflow-hidden rounded-xl bg-white shadow-sm ring-1 ring-zinc-200/60 transition hover:shadow-md hover:ring-zinc-300">
+    <div className="relative flex flex-col overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)] transition-all duration-200 hover:-translate-y-[1px] hover:border-[var(--border-bright)]">
       <UrgencyRibbon days={days} />
 
       <div className="absolute right-3 top-3">
@@ -1210,23 +1282,23 @@ function CompetitionCard({
       </div>
 
       <div className="flex flex-1 flex-col p-4">
-        <h3 className="pr-20 text-[15px] font-semibold leading-snug text-zinc-900">
+        <h3 className="pr-20 text-[15px] font-semibold leading-snug text-[var(--text-primary)]">
           {competition.name}
         </h3>
-        <p className="mt-1 text-sm text-zinc-500">
+        <p className="mt-1 text-sm text-[var(--text-secondary)]">
           {competition.flag} {competition.scope}
         </p>
-        <p className="mt-2 text-sm text-zinc-700">📚 {competition.field}</p>
+        <p className="mt-2 text-sm text-[var(--text-secondary)]">📚 {competition.field}</p>
         <div className="mt-1 flex items-center gap-1.5">
           <Trophy className="h-3.5 w-3.5 text-amber-500" />
-          <span className="text-sm font-semibold text-amber-700">{competition.prize}</span>
+          <span className="text-sm font-semibold text-[var(--yellow)]">{competition.prize}</span>
         </div>
         <p className={cn("mt-1.5 text-xs", deadlineCls)}>{deadlineLabel}</p>
         <div className="mt-3 flex flex-wrap gap-1">
           {competition.tags.map((tag) => (
             <span
               key={tag}
-              className="rounded-full border border-zinc-200 bg-zinc-50 px-2 py-0.5 text-[11px] text-zinc-600"
+              className="rounded-full border border-[var(--border)] bg-[var(--surface-2)] px-2.5 py-0.5 text-[11px] text-[var(--text-secondary)]"
             >
               {tag}
             </span>
@@ -1267,7 +1339,7 @@ function FellowshipCard({
   const { label: deadlineLabel, cls: deadlineCls } = smartDeadline(days, fellowship.deadline);
 
   return (
-    <div className="relative flex flex-col overflow-hidden rounded-xl bg-white shadow-sm ring-1 ring-zinc-200/60 transition hover:shadow-md hover:ring-zinc-300">
+    <div className="relative flex flex-col overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)] transition-all duration-200 hover:-translate-y-[1px] hover:border-[var(--border-bright)]">
       <UrgencyRibbon days={days} />
 
       <div className="absolute right-3 top-3">
@@ -1275,20 +1347,20 @@ function FellowshipCard({
       </div>
 
       <div className="flex flex-1 flex-col p-4">
-        <h3 className="pr-20 text-[15px] font-semibold leading-snug text-zinc-900">
+        <h3 className="pr-20 text-[15px] font-semibold leading-snug text-[var(--text-primary)]">
           {fellowship.name}
         </h3>
-        <p className="mt-1 text-sm text-zinc-500">
+        <p className="mt-1 text-sm text-[var(--text-secondary)]">
           {fellowship.flag} {fellowship.country}
         </p>
-        <p className="mt-2 text-sm text-zinc-700">🎯 {fellowship.focus}</p>
-        <p className="mt-1 text-sm font-medium text-indigo-700">{fellowship.funding}</p>
+        <p className="mt-2 text-sm text-[var(--text-secondary)]">🎯 {fellowship.focus}</p>
+        <p className="mt-1 text-sm font-medium text-[var(--accent-bright)]">{fellowship.funding}</p>
         <p className={cn("mt-1.5 text-xs", deadlineCls)}>{deadlineLabel}</p>
         <div className="mt-3 flex flex-wrap gap-1">
           {fellowship.tags.map((tag) => (
             <span
               key={tag}
-              className="rounded-full border border-zinc-200 bg-zinc-50 px-2 py-0.5 text-[11px] text-zinc-600"
+              className="rounded-full border border-[var(--border)] bg-[var(--surface-2)] px-2.5 py-0.5 text-[11px] text-[var(--text-secondary)]"
             >
               {tag}
             </span>
@@ -1328,9 +1400,7 @@ function EmptyState({
         <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-indigo-500 to-violet-500">
           <Sparkles className="h-6 w-6 text-white" />
         </div>
-        <h2 className="text-lg font-semibold text-zinc-900">
-          Complete your profile to unlock AI matching
-        </h2>
+        <h2 className="text-lg font-semibold text-zinc-900">Complete your profile for better AI matching</h2>
         <p className="mt-2 text-sm text-zinc-500">
           PathFinder needs to know your background before it can find your best opportunities.
         </p>
@@ -1339,9 +1409,7 @@ function EmptyState({
         </Button>
       </div>
 
-      <p className="text-center text-xs text-zinc-400">
-        All opportunities — match scores locked until profile is complete
-      </p>
+      <p className="text-center text-xs text-zinc-400">All opportunities are available below.</p>
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         {scholarships.map((s) => {
@@ -1354,10 +1422,6 @@ function EmptyState({
             >
               <UrgencyRibbon days={days} />
               <div className="p-4">
-                <div className="absolute right-3 top-3 flex items-center gap-1 rounded-full bg-zinc-100 px-2 py-1 text-xs text-zinc-400 ring-1 ring-zinc-200">
-                  <Lock className="h-3 w-3" />
-                  Match
-                </div>
                 <h3 className="pr-16 text-[15px] font-semibold text-zinc-900">{s.name}</h3>
                 <p className="mt-1 text-sm text-zinc-500">
                   {s.flag} {s.country}

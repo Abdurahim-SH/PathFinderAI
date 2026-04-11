@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button, Input, Select, Textarea } from "@/components/ui";
+import { PremiumAiOverlay } from "@/components/loading-views";
 import { cn } from "@/lib/utils";
 import type { Profile } from "@/lib/types";
 
@@ -73,7 +74,6 @@ export default function OnboardingPage() {
   });
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
-  const [progress, setProgress] = useState(15);
 
   useEffect(() => {
     const savedProfile = window.localStorage.getItem(PROFILE_KEY);
@@ -91,18 +91,6 @@ export default function OnboardingPage() {
       }),
     );
   }, [draft, screen]);
-
-  useEffect(() => {
-    if (!loading) return;
-    const t1 = setTimeout(() => setProgress(55), 450);
-    const t2 = setTimeout(() => setProgress(85), 1100);
-    const t3 = setTimeout(() => setProgress(100), 1750);
-    return () => {
-      clearTimeout(t1);
-      clearTimeout(t2);
-      clearTimeout(t3);
-    };
-  }, [loading]);
 
   const scoreTest = useMemo(() => {
     if (draft.testType === "None yet") return [];
@@ -169,28 +157,45 @@ export default function OnboardingPage() {
     window.localStorage.removeItem(DRAFT_KEY);
     window.localStorage.setItem(AUTO_RUN_KEY, "1");
 
-    setProgress(20);
     setLoading(true);
     setTimeout(() => {
       router.push("/discover");
     }, 2000);
   };
 
+  const skipOnboarding = () => {
+    window.localStorage.setItem(PROFILE_KEY, JSON.stringify({ skipped: true }));
+    window.localStorage.removeItem(DRAFT_KEY);
+    router.replace("/discover");
+  };
+
   return (
-    <main className="min-h-screen bg-[#FAFAFA] p-4">
-      <div className="mx-auto flex min-h-[calc(100vh-2rem)] max-w-[700px] items-center justify-center">
-        <div className="w-full bg-white p-6 shadow-sm ring-1 ring-zinc-200 md:p-8">
+    <main className="pf-page-bg min-h-screen p-4">
+      <div className="pf-page-content mx-auto flex min-h-[calc(100vh-2rem)] max-w-[700px] items-center justify-center">
+        <div className="w-full max-w-[600px] rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-6 md:p-8">
+          <div className="mb-5 h-[2px] w-full overflow-hidden rounded-full bg-[var(--border)]">
+            <div className="h-full w-1/3 rounded-full bg-[var(--accent)]" style={{ transform: `translateX(${(screen - 1) * 100}%)` }} />
+          </div>
+          <div className="mb-2 flex justify-end">
+            <button
+              type="button"
+              onClick={skipOnboarding}
+              className="text-sm text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+            >
+              Skip for now →
+            </button>
+          </div>
           <ProgressDots current={screen} />
 
           {screen === 1 && (
             <section className="space-y-6 text-center">
-              <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-indigo-500 text-xl font-bold text-white">
+              <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-[var(--accent)] text-xl font-bold text-white">
                 PF
               </div>
               <div>
-                <h1 className="text-3xl font-semibold text-zinc-900">Welcome to PathFinder</h1>
-                <p className="mt-1 text-indigo-600">Your AI scholarship advisor</p>
-                <p className="mx-auto mt-3 max-w-md text-sm text-zinc-500">
+                <h1 className="text-3xl font-semibold text-[var(--text-primary)]">Welcome to PathFinder</h1>
+                <p className="mt-1 text-[var(--accent-bright)]">Your AI scholarship advisor</p>
+                <p className="mx-auto mt-3 max-w-md text-sm text-[var(--text-secondary)]">
                   Answer 3 quick questions and we will find your best opportunities immediately.
                 </p>
               </div>
@@ -200,7 +205,7 @@ export default function OnboardingPage() {
               <button
                 type="button"
                 onClick={() => router.push("/profile")}
-                className="text-sm text-zinc-500 underline underline-offset-2 hover:text-zinc-700"
+                className="text-sm text-[var(--text-secondary)] underline underline-offset-2 hover:text-[var(--text-primary)]"
               >
                 I already have an account
               </button>
@@ -320,7 +325,7 @@ export default function OnboardingPage() {
                 </div>
               </div>
 
-              {error && <p className="text-sm text-red-600">{error}</p>}
+              {error && <p className="text-sm text-[var(--red)]">{error}</p>}
 
               <div className="flex items-center justify-between pt-2">
                 <Button variant="outline" onClick={() => setScreen(1)}>
@@ -363,7 +368,7 @@ export default function OnboardingPage() {
                 </Field>
               </div>
 
-              {error && <p className="text-sm text-red-600">{error}</p>}
+              {error && <p className="text-sm text-[var(--red)]">{error}</p>}
 
               <div className="flex items-center justify-between pt-2">
                 <Button variant="outline" onClick={() => setScreen(2)}>
@@ -377,17 +382,7 @@ export default function OnboardingPage() {
       </div>
 
       {loading && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-zinc-900/75 p-4">
-          <div className="w-full max-w-md bg-white p-6">
-            <p className="text-lg font-semibold text-zinc-900">PathFinder is analyzing your profile...</p>
-            <div className="mt-4 h-2 overflow-hidden bg-zinc-200">
-              <div
-                className="h-full bg-indigo-500 transition-all duration-300 ease-out"
-                style={{ width: `${progress}%` }}
-              />
-            </div>
-          </div>
-        </div>
+        <PremiumAiOverlay variant="match" />
       )}
     </main>
   );
@@ -401,7 +396,7 @@ function ProgressDots({ current }: { current: Screen }) {
           key={step}
           className={cn(
             "h-2.5 w-2.5 rounded-full",
-            step <= current ? "bg-indigo-500" : "bg-zinc-300",
+            step <= current ? "bg-[var(--accent)]" : "bg-[var(--border)]",
           )}
         />
       ))}
@@ -411,9 +406,9 @@ function ProgressDots({ current }: { current: Screen }) {
 
 function Header({ title, subtitle }: { title: string; subtitle: string }) {
   return (
-    <div className="border-b border-zinc-200 pb-3">
-      <h1 className="text-xl font-semibold text-zinc-900">{title}</h1>
-      <p className="mt-1 text-sm text-zinc-500">{subtitle}</p>
+    <div className="border-b border-[var(--border)] pb-3">
+      <h1 className="text-xl font-semibold text-[var(--text-primary)]">{title}</h1>
+      <p className="mt-1 text-sm text-[var(--text-secondary)]">{subtitle}</p>
     </div>
   );
 }
@@ -421,7 +416,7 @@ function Header({ title, subtitle }: { title: string; subtitle: string }) {
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="space-y-1.5">
-      <p className="text-sm font-medium text-zinc-700">{label}</p>
+      <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-[var(--text-dim)]">{label}</p>
       {children}
     </div>
   );
