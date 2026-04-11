@@ -110,4 +110,5 @@ export type EssayReviewResult = {
   strengths: string[];
   improvements: string[];
   fixes: string[];
+  verdict: string;
 };

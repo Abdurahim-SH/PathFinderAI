@@ -22,6 +22,7 @@ export default function PlannerPage() {
   const {
     plannerItems,
     scholarships,
+    aiMatchOpportunities,
     selectedPlannerId,
     setSelectedPlannerId,
     moveTask,
@@ -39,8 +40,20 @@ export default function PlannerPage() {
   const [draft, setDraft] = useState<DraftTask>({ title: "", priority: "Medium" });
   const upcoming = useUpcomingDeadlines();
 
+  const opportunityById = useMemo(
+    () => new Map(aiMatchOpportunities.map((op) => [op.id, op])),
+    [aiMatchOpportunities],
+  );
+  const daysUntilDate = (value?: string) => {
+    if (!value) return null;
+    const d = new Date(value);
+    if (Number.isNaN(d.getTime())) return null;
+    return Math.ceil((d.getTime() - new Date().getTime()) / (1000 * 60 * 60 * 24));
+  };
+
   const selectedPlanner = plannerItems.find((p) => p.scholarshipId === selectedPlannerId) ?? null;
   const selectedScholarship = scholarships.find((s) => s.id === selectedPlannerId) ?? null;
+  const selectedOpportunity = selectedPlannerId ? opportunityById.get(selectedPlannerId) : undefined;
 
   const grouped = useMemo(() => {
     const tasks = selectedPlanner?.tasks ?? [];
@@ -78,7 +91,11 @@ export default function PlannerPage() {
           ) : (
             plannerItems.map((item) => {
               const scholarship = scholarships.find((s) => s.id === item.scholarshipId);
-              if (!scholarship) return null;
+              const opportunity = opportunityById.get(item.scholarshipId);
+              const title = scholarship?.name || opportunity?.title || item.scholarshipId;
+              const daysLeft = scholarship
+                ? daysUntil(scholarship.deadline)
+                : (daysUntilDate(opportunity?.deadline_iso || opportunity?.deadline_raw) ?? null);
               const done = item.tasks.filter((t) => t.column === "done").length;
               const percent = item.tasks.length ? Math.round((done / item.tasks.length) * 100) : 0;
               return (
@@ -91,8 +108,10 @@ export default function PlannerPage() {
                       : "border-zinc-200 bg-white"
                   }`}
                 >
-                  <p className="text-sm font-semibold text-zinc-900">{scholarship.name}</p>
-                  <p className="mt-1 text-xs text-zinc-500">{daysUntil(scholarship.deadline)} days left</p>
+                  <p className="text-sm font-semibold text-zinc-900">{title}</p>
+                  <p className="mt-1 text-xs text-zinc-500">
+                    {daysLeft == null ? "Deadline unknown" : `${daysLeft} days left`}
+                  </p>
                   <div className="mt-2 h-2 rounded-full bg-zinc-200">
                     <div className="h-2 rounded-full bg-indigo-500" style={{ width: `${percent}%` }} />
                   </div>
@@ -106,9 +125,16 @@ export default function PlannerPage() {
           <Card>
             <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
               <div>
-                <h3 className="font-semibold text-zinc-900">{selectedScholarship?.name ?? "No scholarship selected"}</h3>
+                <h3 className="font-semibold text-zinc-900">
+                  {selectedScholarship?.name || selectedOpportunity?.title || "No scholarship selected"}
+                </h3>
                 <p className="text-sm text-zinc-500">
-                  {doneCount} of {total} tasks complete • {selectedScholarship ? daysUntil(selectedScholarship.deadline) : "--"} days remaining
+                  {doneCount} of {total} tasks complete •{" "}
+                  {selectedScholarship
+                    ? daysUntil(selectedScholarship.deadline)
+                    : (daysUntilDate(selectedOpportunity?.deadline_iso || selectedOpportunity?.deadline_raw) ??
+                      "--")}{" "}
+                  days remaining
                 </p>
               </div>
               <div className="flex gap-2">

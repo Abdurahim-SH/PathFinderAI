@@ -60,6 +60,15 @@ export function deriveLanguages(
   return [...new Set(langs)];
 }
 
+/** Profile fields sent to AI: fills `languages` from tests + nationality when missing. */
+export function buildProfileForAi(profile: Profile): Profile {
+  const languages =
+    profile.languages?.length
+      ? profile.languages
+      : deriveLanguages(profile.testScores || [], profile.nationality || "");
+  return { ...profile, languages };
+}
+
 export type ReadinessBreakdown = {
   label: string;
   value: number;

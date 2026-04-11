@@ -1,78 +1,215 @@
-import OpenAI from 'openai';
-import { NextRequest, NextResponse } from 'next/server';
+import OpenAI from "openai";
+import { NextRequest, NextResponse } from "next/server";
 
 const client = new OpenAI();
 
+type ScholarshipBrief = {
+  id: string;
+  name: string;
+  country: string;
+  degree: string;
+  funding: string;
+  deadline: string;
+  tags: string[];
+  fieldHints: string[];
+  languageHints: string[];
+};
+
+type ProgramBrief = {
+  id: string;
+  name: string;
+  country: string;
+  field: string;
+  duration: string;
+  funding: string;
+  deadline: string;
+  tags: string[];
+};
+
+type CompetitionBrief = {
+  id: string;
+  name: string;
+  scope: string;
+  field: string;
+  prize: string;
+  deadline: string;
+  tags: string[];
+};
+
+type FellowshipBrief = {
+  id: string;
+  name: string;
+  country: string;
+  focus: string;
+  funding: string;
+  deadline: string;
+  tags: string[];
+};
+
+type MatchOpportunity = {
+  id: string;
+  title?: string;
+  provider?: string;
+  official_url?: string;
+  country?: string;
+  category?: string;
+  degree_level?: string[];
+  funding_type?: string;
+  amount_text?: string;
+  deadline_raw?: string;
+  deadline_iso?: string;
+  match_score: number;
+  match_reason?: string;
+  missing?: string[];
+  tags?: string[];
+};
+
 export async function POST(req: NextRequest) {
   try {
-    const { profile } = await req.json();
+    const body = (await req.json()) as Record<string, unknown>;
+    console.log("[AI API] /api/ai/match incoming body:", JSON.stringify(body, null, 2));
+    const profile = body.profile;
 
-    const response = await client.chat.completions.create({
-      model: 'gpt-4o',
-      response_format: { type: 'json_object' },
-      messages: [
-        {
-          role: 'system',
-          content: `You are a scholarship research agent. 
-Find real scholarships, programs, competitions and fellowships 
-matching the student profile. Return only verified, real opportunities.
+    const scholarshipsRaw = body.scholarships;
+    const programsRaw = body.programs;
+    const competitionsRaw = body.competitions;
+    const fellowshipsRaw = body.fellowships;
 
-Return JSON:
+    if (scholarshipsRaw != null && !Array.isArray(scholarshipsRaw)) {
+      console.error("[AI API] /api/ai/match 400 Invalid body", {
+        reason: "scholarships is not an array",
+      });
+      return NextResponse.json({ error: "Invalid body" }, { status: 400 });
+    }
+    if (programsRaw != null && !Array.isArray(programsRaw)) {
+      console.error("[AI API] /api/ai/match 400 Invalid body", {
+        reason: "programs is not an array",
+      });
+      return NextResponse.json({ error: "Invalid body" }, { status: 400 });
+    }
+    if (competitionsRaw != null && !Array.isArray(competitionsRaw)) {
+      console.error("[AI API] /api/ai/match 400 Invalid body", {
+        reason: "competitions is not an array",
+      });
+      return NextResponse.json({ error: "Invalid body" }, { status: 400 });
+    }
+    if (fellowshipsRaw != null && !Array.isArray(fellowshipsRaw)) {
+      console.error("[AI API] /api/ai/match 400 Invalid body", {
+        reason: "fellowships is not an array",
+      });
+      return NextResponse.json({ error: "Invalid body" }, { status: 400 });
+    }
+
+    const scholarshipList = (scholarshipsRaw as ScholarshipBrief[] | undefined) ?? [];
+    const programList = (programsRaw as ProgramBrief[] | undefined) ?? [];
+    const competitionList = (competitionsRaw as CompetitionBrief[] | undefined) ?? [];
+    const fellowshipList = (fellowshipsRaw as FellowshipBrief[] | undefined) ?? [];
+
+    console.log("[AI API] /api/ai/match payload summary:", {
+      hasProfile: Boolean(profile),
+      scholarshipsCount: Array.isArray(scholarshipList) ? scholarshipList.length : null,
+      programsCount: programList.length,
+      competitionsCount: competitionList.length,
+      fellowshipsCount: fellowshipList.length,
+    });
+
+    if (!profile || typeof profile !== "object") {
+      console.error("[AI API] /api/ai/match 400 Invalid body", {
+        reason: "missing profile",
+      });
+      return NextResponse.json({ error: "Invalid body" }, { status: 400 });
+    }
+
+    const systemContent = `You are PathFinder's scholarship matching agent. Find real active scholarships, programs, competitions and fellowships matching this student profile.
+
+Return JSON only:
 {
   "opportunities": [
     {
-      "id": "unique-slug",
-      "title": "Scholarship name",
-      "provider": "Organization name",
-      "official_url": "https://real-url.com",
+      "id": "chevening-uk",
+      "title": "Chevening Scholarship",
+      "provider": "UK Government",
+      "official_url": "https://www.chevening.org",
       "country": "UK",
-      "category": "scholarship" or "program" or "competition" or "fellowship",
-      "degree_level": ["master"] or ["bachelor","master"] etc,
-      "funding_type": "full" or "partial" or "prize",
-      "amount_text": "Full funding ~£18,000/year",
+      "category": "scholarship",
+      "degree_level": ["master"],
+      "funding_type": "full",
+      "amount_text": "Full funding ~18,000 per year",
       "deadline_raw": "November 5, 2026",
       "deadline_iso": "2026-11-05",
       "match_score": 85,
-      "match_reason": "One sentence why this matches the profile",
-      "missing": ["IELTS score", "recommendation letter"],
-      "is_verified": true,
+      "match_reason": "Business background matches Chevening leadership focus",
+      "missing": ["IELTS score"],
       "tags": ["Masters", "Business", "Any nationality"]
     }
   ]
 }
 
-Return 12-15 opportunities across all 4 categories.
-Mix scholarships, programs, competitions, fellowships.
-Only include opportunities the student can realistically apply for.`
+Return 12 opportunities. Mix all 4 categories: scholarship, program, competition, fellowship.
+Only real verified opportunities. No fake scholarships.`;
+
+    const response = await client.chat.completions.create({
+      model: "gpt-4o-mini",
+      response_format: { type: "json_object" },
+      messages: [
+        {
+          role: "system",
+          content: systemContent,
         },
         {
-          role: 'user',
-          content: `Student profile:
-Name: ${profile.name}
-Age: ${profile.age}
-Nationality: ${profile.nationality}
-GPA: ${profile.gpa}
-Field: ${profile.field}
-Degree level: ${profile.degree}
-Languages/Tests: ${JSON.stringify(profile.testScores)}
-Target countries: ${profile.targetCountries}
-Goals: ${profile.motivation}
-
-Find the best matching opportunities for this student.
-Be specific and only return real, currently active programs.`
-        }
-      ]
+          role: "user",
+          content: JSON.stringify({
+            profile,
+            scholarships: scholarshipList,
+            programs: programList,
+            competitions: competitionList,
+            fellowships: fellowshipList,
+          }),
+        },
+      ],
     });
 
-    const data = JSON.parse(
-      response.choices[0].message.content || '{}'
+    console.log(
+      "[OpenAI] /api/ai/match — full completion response:",
+      JSON.stringify(response, null, 2),
     );
-    return NextResponse.json(data);
+
+    const text = response.choices[0]?.message?.content?.trim() || "{}";
+    console.log("[OpenAI] /api/ai/match — assistant message (JSON text):", text);
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(text);
+    } catch {
+      console.error("[AI API] /api/ai/match invalid JSON from model:", text.slice(0, 500));
+      return NextResponse.json({ error: "Invalid model JSON" }, { status: 502 });
+    }
+
+    const opportunitiesRaw = (parsed as { opportunities?: unknown }).opportunities;
+    if (!Array.isArray(opportunitiesRaw)) {
+      return NextResponse.json({ error: "Missing opportunities array" }, { status: 502 });
+    }
+
+    const opportunities: MatchOpportunity[] = opportunitiesRaw
+      .map((entry) => {
+        if (!entry || typeof entry !== "object") return null;
+        const id = (entry as { id?: unknown }).id;
+        const scoreRaw = (entry as { match_score?: unknown }).match_score;
+        const score = typeof scoreRaw === "number" ? scoreRaw : Number(scoreRaw);
+        if (typeof id !== "string" || id.trim().length === 0 || !Number.isFinite(score)) return null;
+        const base = entry as Record<string, unknown>;
+        return {
+          ...base,
+          id,
+          match_score: Math.min(100, Math.max(0, Math.round(score))),
+        } as MatchOpportunity;
+      })
+      .filter((v): v is MatchOpportunity => v !== null)
+      .sort((a, b) => b.match_score - a.match_score)
+      .slice(0, 12);
+
+    return NextResponse.json({ opportunities });
   } catch (error) {
     console.error("[AI API] /api/ai/match failed", error);
-    return NextResponse.json(
-      { error: 'Failed to find matches' },
-      { status: 500 }
-    );
+    return NextResponse.json({ error: "Match failed" }, { status: 500 });
   }
 }
