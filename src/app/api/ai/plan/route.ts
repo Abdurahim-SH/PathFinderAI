@@ -35,19 +35,6 @@ export async function POST(req: NextRequest) {
           : "";
 
     const profile = isObjectRecord(body.profile) ? body.profile : {};
-    console.log("[AI API] /api/ai/plan incoming body:", JSON.stringify(body, null, 2));
-
-    const plannerAgentInput = {
-      scholarship,
-      deadline,
-      scholarshipBody: scholarshipBody || "Not provided",
-      profile,
-      selectedScholarship,
-    };
-    console.log(
-      "[AI API] /api/ai/plan planner agent input:",
-      JSON.stringify(plannerAgentInput, null, 2),
-    );
 
     const response = await client.chat.completions.create({
       model: "gpt-4o",
@@ -88,13 +75,6 @@ Student profile: ${JSON.stringify(profile, null, 2)}
 Generate 8 specific preparation tasks for this student.`
         }
       ]
-    });
-
-    console.log("[OpenAI] /api/ai/plan response:", {
-      id: response.id,
-      model: response.model,
-      usage: response.usage,
-      content: response.choices[0]?.message?.content,
     });
 
     const data = JSON.parse(response.choices[0].message.content || "{}");

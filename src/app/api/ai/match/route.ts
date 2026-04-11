@@ -72,7 +72,6 @@ export async function POST(req: NextRequest) {
     const client = new OpenAI({ apiKey });
 
     const body = (await req.json()) as Record<string, unknown>;
-    console.log("[AI API] /api/ai/match incoming body:", JSON.stringify(body, null, 2));
     const profile = body.profile;
 
     const scholarshipsRaw = body.scholarships;
@@ -81,27 +80,15 @@ export async function POST(req: NextRequest) {
     const fellowshipsRaw = body.fellowships;
 
     if (scholarshipsRaw != null && !Array.isArray(scholarshipsRaw)) {
-      console.error("[AI API] /api/ai/match 400 Invalid body", {
-        reason: "scholarships is not an array",
-      });
       return NextResponse.json({ error: "Invalid body" }, { status: 400 });
     }
     if (programsRaw != null && !Array.isArray(programsRaw)) {
-      console.error("[AI API] /api/ai/match 400 Invalid body", {
-        reason: "programs is not an array",
-      });
       return NextResponse.json({ error: "Invalid body" }, { status: 400 });
     }
     if (competitionsRaw != null && !Array.isArray(competitionsRaw)) {
-      console.error("[AI API] /api/ai/match 400 Invalid body", {
-        reason: "competitions is not an array",
-      });
       return NextResponse.json({ error: "Invalid body" }, { status: 400 });
     }
     if (fellowshipsRaw != null && !Array.isArray(fellowshipsRaw)) {
-      console.error("[AI API] /api/ai/match 400 Invalid body", {
-        reason: "fellowships is not an array",
-      });
       return NextResponse.json({ error: "Invalid body" }, { status: 400 });
     }
 
@@ -110,18 +97,7 @@ export async function POST(req: NextRequest) {
     const competitionList = (competitionsRaw as CompetitionBrief[] | undefined) ?? [];
     const fellowshipList = (fellowshipsRaw as FellowshipBrief[] | undefined) ?? [];
 
-    console.log("[AI API] /api/ai/match payload summary:", {
-      hasProfile: Boolean(profile),
-      scholarshipsCount: Array.isArray(scholarshipList) ? scholarshipList.length : null,
-      programsCount: programList.length,
-      competitionsCount: competitionList.length,
-      fellowshipsCount: fellowshipList.length,
-    });
-
     if (!profile || typeof profile !== "object") {
-      console.error("[AI API] /api/ai/match 400 Invalid body", {
-        reason: "missing profile",
-      });
       return NextResponse.json({ error: "Invalid body" }, { status: 400 });
     }
 
@@ -157,10 +133,7 @@ Only real verified opportunities. No fake scholarships.`;
       model: "gpt-4o-mini",
       response_format: { type: "json_object" },
       messages: [
-        {
-          role: "system",
-          content: systemContent,
-        },
+        { role: "system", content: systemContent },
         {
           role: "user",
           content: JSON.stringify({
@@ -174,18 +147,12 @@ Only real verified opportunities. No fake scholarships.`;
       ],
     });
 
-    console.log(
-      "[OpenAI] /api/ai/match — full completion response:",
-      JSON.stringify(response, null, 2),
-    );
-
     const text = response.choices[0]?.message?.content?.trim() || "{}";
-    console.log("[OpenAI] /api/ai/match — assistant message (JSON text):", text);
     let parsed: unknown;
     try {
       parsed = JSON.parse(text);
     } catch {
-      console.error("[AI API] /api/ai/match invalid JSON from model:", text.slice(0, 500));
+      console.error("[AI API] /api/ai/match invalid JSON from model");
       return NextResponse.json({ error: "Invalid model JSON" }, { status: 502 });
     }
 

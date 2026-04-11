@@ -1,15 +1,11 @@
 import OpenAI from 'openai';
 import { NextRequest, NextResponse } from 'next/server';
 
-const client = new OpenAI();
+const client = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
 
 export async function POST(req: NextRequest) {
   try {
     const { essay, scholarship } = await req.json();
-    console.log("[OpenAI] /api/ai/review request input:", {
-      scholarship,
-      essay,
-    });
 
     const response = await client.chat.completions.create({
       model: 'gpt-4o',
@@ -50,47 +46,20 @@ Return exactly this JSON, nothing else:
   "relevance": 20,
   "clarity": 19,
   "motivation": 17,
-  "strengths": [
-    "specific strength from the actual essay",
-    "specific strength from the actual essay",
-    "specific strength from the actual essay"
-  ],
-  "improvements": [
-    "specific weakness found in the essay",
-    "specific weakness found in the essay",
-    "specific weakness found in the essay"
-  ],
-  "fixes": [
-    "exact rewrite suggestion for weakness 1",
-    "exact rewrite suggestion for weakness 2",
-    "exact rewrite suggestion for weakness 3"
-  ],
-  "verdict": "one honest sentence about overall essay quality"
+  "strengths": ["..."],
+  "improvements": ["..."],
+  "fixes": ["..."],
+  "verdict": "..."
 }`
         },
         {
           role: 'user',
-          content: `Scholarship: ${scholarship}
-
-Essay:
-${essay}
-
-Evaluate this essay against ${scholarship} specific values 
-and requirements. Be specific in feedback.`
+          content: `Scholarship: ${scholarship}\n\nEssay:\n${essay}\n\nEvaluate this essay against ${scholarship} specific values and requirements.`
         }
       ]
     });
 
-    console.log("[OpenAI] /api/ai/review response:", {
-      id: response.id,
-      model: response.model,
-      usage: response.usage,
-      content: response.choices[0]?.message?.content,
-    });
-
-    const data = JSON.parse(
-      response.choices[0].message.content || '{}'
-    );
+    const data = JSON.parse(response.choices[0].message.content || '{}');
     return NextResponse.json(data);
   } catch (error) {
     console.error("[AI API] /api/ai/review failed", error);
