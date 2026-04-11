@@ -31,13 +31,21 @@ const START_YEARS = ["2025", "2026", "2027", "2028"];
 
 const MOTIVATION_MAX = 300;
 const GOAL_MAX = 140;
-const LS_PROFILE_KEY = "pathfinder.profile";
-
 export default function ProfilePage() {
-  const { profile } = useApp();
+  const { profile, syncProfile } = useApp();
   const [activeSection, setActiveSection] = useState<SectionId>("personal");
   const [form, setForm] = useState<Profile>(profile);
   const [showSaved, setShowSaved] = useState(false);
+
+  useEffect(() => {
+    const raw = window.localStorage.getItem("pathfinder.profile");
+    if (!raw) return;
+    try {
+      setForm(JSON.parse(raw) as Profile);
+    } catch {
+      // keep form from context
+    }
+  }, []);
   const [showAddScore, setShowAddScore] = useState(false);
   const [draftTestType, setDraftTestType] = useState("IELTS");
   const [draftScore, setDraftScore] = useState("");
@@ -58,16 +66,15 @@ export default function ProfilePage() {
   useEffect(() => {
     const serialized = JSON.stringify(form);
     if (serialized === lastSavedRef.current) return;
-    lastSavedRef.current = serialized;
-    window.localStorage.setItem(LS_PROFILE_KEY, serialized);
-    const showTimer = setTimeout(() => setShowSaved(true), 0);
-    if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
-    saveTimerRef.current = setTimeout(() => setShowSaved(false), 2000);
-    return () => {
-      clearTimeout(showTimer);
+    const t = window.setTimeout(() => {
+      syncProfile(form);
+      lastSavedRef.current = JSON.stringify(form);
+      setShowSaved(true);
       if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
-    };
-  }, [form]);
+      saveTimerRef.current = setTimeout(() => setShowSaved(false), 2000);
+    }, 400);
+    return () => clearTimeout(t);
+  }, [form, syncProfile]);
 
   const scores = useMemo(() => {
     const namePoints = form.fullName.trim() ? 10 : 0;

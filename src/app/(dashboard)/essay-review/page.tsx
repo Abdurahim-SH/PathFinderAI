@@ -1,25 +1,45 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { AiButton, Button, Card, SectionTitle, Select, Textarea } from "@/components/ui";
 import { useApp } from "@/context/app-context";
 import { EssayReviewResult } from "@/lib/types";
 
 export default function EssayReviewPage() {
-  const { plannerItems, scholarships, reviewEssay, isPremium, setIsPremium } = useApp();
+  const { plannerItems, scholarships, aiMatchOpportunities, reviewEssay, isPremium, setIsPremium, lastEssayReview } = useApp();
   const [selectedScholarship, setSelectedScholarship] = useState(plannerItems[0]?.scholarshipId ?? "");
   const [essay, setEssay] = useState("");
   const [result, setResult] = useState<EssayReviewResult | null>(null);
   const [lockedModal, setLockedModal] = useState(false);
   const chars = essay.length;
 
+  const opportunityById = useMemo(
+    () => new Map(aiMatchOpportunities.map((op) => [op.id, op])),
+    [aiMatchOpportunities],
+  );
+
   const options = useMemo(
     () =>
-      plannerItems
-        .map((item) => scholarships.find((scholarship) => scholarship.id === item.scholarshipId))
-        .filter(Boolean),
-    [plannerItems, scholarships],
+      plannerItems.map((item) => {
+        const scholarship = scholarships.find((s) => s.id === item.scholarshipId);
+        const opportunity = opportunityById.get(item.scholarshipId);
+        return {
+          id: item.scholarshipId,
+          label: scholarship?.name || opportunity?.title || item.scholarshipId,
+        };
+      }),
+    [plannerItems, scholarships, opportunityById],
   );
+
+  useEffect(() => {
+    if (!lastEssayReview) return;
+    const hydrateId = window.setTimeout(() => {
+      setSelectedScholarship(lastEssayReview.scholarshipId);
+      setEssay(lastEssayReview.essay);
+      setResult(lastEssayReview.result);
+    }, 0);
+    return () => window.clearTimeout(hydrateId);
+  }, [lastEssayReview]);
 
   const onReview = async () => {
     console.log("[AI] Review Essay clicked", {
@@ -51,8 +71,8 @@ export default function EssayReviewPage() {
         <Select value={selectedScholarship} onChange={(e) => setSelectedScholarship(e.target.value)}>
           {options.length === 0 ? <option value="">Add scholarship in planner first</option> : null}
           {options.map((item) => (
-            <option key={item!.id} value={item!.id}>
-              {item!.name}
+            <option key={item.id} value={item.id}>
+              {item.label}
             </option>
           ))}
         </Select>
@@ -106,6 +126,7 @@ export default function EssayReviewPage() {
             <ListCard title="Strengths" border="border-emerald-400" items={result.strengths} />
             <ListCard title="Areas to Improve" border="border-amber-400" items={result.improvements} />
             <ListCard title="Specific Fixes" border="border-indigo-400" items={result.fixes} />
+            <ListCard title="Verdict" border="border-zinc-400" items={[result.verdict]} />
           </Card>
         ) : (
           <Card className="grid place-items-center">

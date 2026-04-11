@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { BookText, Compass, PanelLeft, UserRound, CalendarDays } from "lucide-react";
+import { useApp } from "@/context/app-context";
 import { cn } from "@/lib/utils";
 
 const navItems = [
@@ -14,6 +15,9 @@ const navItems = [
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const { profile } = useApp();
+  const displayName = profile.fullName?.trim() || "Guest";
+
   return (
     <div className="min-h-screen bg-[#FAFAFA]">
       <div className="mx-auto flex max-w-[1600px]">
@@ -47,7 +51,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             })}
           </nav>
           <div className="mt-auto rounded-lg border border-zinc-200 p-3 text-sm shadow-sm">
-            <p className="font-medium text-zinc-800">Malik</p>
+            <p className="font-medium text-zinc-800">{displayName}</p>
             <p className="text-xs text-zinc-500">Free plan</p>
           </div>
         </aside>

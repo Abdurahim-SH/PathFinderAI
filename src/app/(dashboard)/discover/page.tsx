@@ -22,42 +22,11 @@ import { competitions, fellowships, programs } from "@/lib/data";
 import type { Competition, Fellowship, Profile, Program, Scholarship } from "@/lib/types";
 import { cn, daysUntil, parseDeadline } from "@/lib/utils";
 
-// ─── Static data ──────────────────────────────────────────────────────────────
-
-const ALT_MATCHES: Record<string, number> = {
-  flex: 45,
-  "silk-road-summer": 75,
-  "auca-summer": 80,
-  "global-ugrad": 82,
-  "yes-program": 55,
-  "hult-prize": 88,
-  "un-sdg": 72,
-  enactus: 85,
-  "google-solution": 65,
-  "national-bpc-uz": 91,
-  muskie: 78,
-  "obama-foundation": 63,
-  "atlas-corps": 70,
-  susi: 68,
-};
-
-const AI_INSIGHTS: Record<string, string> = {
-  chevening:
-    "Your Business background matches Chevening's leadership focus. Missing: IELTS score.",
-  "erasmus-mundus":
-    "Erasmus values interdisciplinary thinking — your profile fits. Strong nationality eligibility.",
-  daad: "Strong GPA advantage. Consider adding a German language test for priority placement.",
-  holland:
-    "Non-EU students preferred — you qualify. Business/Marketing aligns with available tracks.",
-  eyuf: "Excellent match — Uzbek citizen + Business degree is exactly EYUF's core target profile.",
-  "jean-monnet":
-    "EU policy focus aligns with your European ambitions. Add policy-related experience.",
-  gks: "Korea welcomes diverse fields. Leadership activities will strengthen your GKS application.",
-  fulbright:
-    "High-competition award. Strong GPA is key — focus your essay on US–Uzbek exchange value.",
-};
-
 type TabId = "scholarships" | "programs" | "competitions" | "fellowships";
+type DisplayScholarship = Scholarship & { officialUrl?: string };
+type DisplayProgram = Program & { officialUrl?: string };
+type DisplayCompetition = Competition & { officialUrl?: string };
+type DisplayFellowship = Fellowship & { officialUrl?: string };
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
@@ -83,11 +52,140 @@ function smartDeadline(days: number, deadline: string): { label: string; cls: st
   return { label: `Closes in ~${Math.round(days / 30)} months`, cls: "text-emerald-600" };
 }
 
+function toUiDeadline(deadlineIso?: string, deadlineRaw?: string): string {
+  if (deadlineIso && /^\d{4}-\d{2}-\d{2}$/.test(deadlineIso)) {
+    const [year, month, day] = deadlineIso.split("-");
+    return `${day}.${month}.${year}`;
+  }
+  if (deadlineRaw) {
+    const d = new Date(deadlineRaw);
+    if (!Number.isNaN(d.getTime())) {
+      const day = String(d.getDate()).padStart(2, "0");
+      const month = String(d.getMonth() + 1).padStart(2, "0");
+      const year = d.getFullYear();
+      return `${day}.${month}.${year}`;
+    }
+  }
+  return "31.12.2099";
+}
+
+function countryFlag(country?: string) {
+  const c = (country || "").toLowerCase();
+  if (c.includes("uk")) return "🇬🇧";
+  if (c.includes("germany")) return "🇩🇪";
+  if (c.includes("netherlands")) return "🇳🇱";
+  if (c.includes("usa") || c.includes("united states")) return "🇺🇸";
+  if (c.includes("korea")) return "🇰🇷";
+  if (c.includes("uzbek")) return "🇺🇿";
+  if (c.includes("eu") || c.includes("europe")) return "🇪🇺";
+  return "🌍";
+}
+
 // ─── Page ────────────────────────────────────────────────────────────────────
 
 export default function DiscoverPage() {
   const router = useRouter();
-  const { scholarships, aiMatches, runAiMatch, addScholarshipToPlanner, profile } = useApp();
+  const {
+    scholarships,
+    aiMatchOpportunities,
+    aiMatches,
+    runAiMatch,
+    addScholarshipToPlanner,
+    profile,
+    lastAiMatchAt,
+  } = useApp();
+
+  const hasApiOpportunities = aiMatchOpportunities.length > 0;
+  const apiScholarships = useMemo(
+    () =>
+      aiMatchOpportunities
+        .filter((o) => o.category === "scholarship")
+        .map(
+          (o): DisplayScholarship => ({
+            id: o.id,
+            name: o.title,
+            country: o.country || "Global",
+            flag: countryFlag(o.country),
+            funding: o.amount_text || o.funding_type || "Funding details not provided",
+            deadline: toUiDeadline(o.deadline_iso, o.deadline_raw),
+            degree: o.degree_level?.join("/") || "Any",
+            tags: o.tags || [],
+            fieldHints: [],
+            languageHints: [],
+            officialUrl: o.official_url,
+          }),
+        ),
+    [aiMatchOpportunities],
+  );
+  const apiPrograms = useMemo(
+    () =>
+      aiMatchOpportunities
+        .filter((o) => o.category === "program")
+        .map(
+          (o): DisplayProgram => ({
+            id: o.id,
+            name: o.title,
+            country: o.country || "Global",
+            flag: countryFlag(o.country),
+            duration: "See details",
+            field: o.tags?.[0] || "Any field",
+            deadline: toUiDeadline(o.deadline_iso, o.deadline_raw),
+            funding: o.amount_text || o.funding_type || "Funding details not provided",
+            tags: o.tags || [],
+            officialUrl: o.official_url,
+          }),
+        ),
+    [aiMatchOpportunities],
+  );
+  const apiCompetitions = useMemo(
+    () =>
+      aiMatchOpportunities
+        .filter((o) => o.category === "competition")
+        .map(
+          (o): DisplayCompetition => ({
+            id: o.id,
+            name: o.title,
+            scope: o.country || "Global",
+            flag: countryFlag(o.country),
+            field: o.tags?.[0] || "Any field",
+            prize: o.amount_text || "Prize details not provided",
+            deadline: toUiDeadline(o.deadline_iso, o.deadline_raw),
+            tags: o.tags || [],
+            officialUrl: o.official_url,
+          }),
+        ),
+    [aiMatchOpportunities],
+  );
+  const apiFellowships = useMemo(
+    () =>
+      aiMatchOpportunities
+        .filter((o) => o.category === "fellowship")
+        .map(
+          (o): DisplayFellowship => ({
+            id: o.id,
+            name: o.title,
+            country: o.country || "Global",
+            flag: countryFlag(o.country),
+            focus: o.match_reason || "See details",
+            funding: o.amount_text || o.funding_type || "Funding details not provided",
+            deadline: toUiDeadline(o.deadline_iso, o.deadline_raw),
+            tags: o.tags || [],
+            officialUrl: o.official_url,
+          }),
+        ),
+    [aiMatchOpportunities],
+  );
+
+  const displayScholarships: DisplayScholarship[] = hasApiOpportunities ? apiScholarships : scholarships;
+  const displayPrograms: DisplayProgram[] = hasApiOpportunities ? apiPrograms : programs;
+  const displayCompetitions: DisplayCompetition[] = hasApiOpportunities ? apiCompetitions : competitions;
+  const displayFellowships: DisplayFellowship[] = hasApiOpportunities ? apiFellowships : fellowships;
+
+  const opportunityCount =
+    displayScholarships.length +
+    displayPrograms.length +
+    displayCompetitions.length +
+    displayFellowships.length;
 
   const [activeTab, setActiveTab] = useState<TabId>("scholarships");
   const [search, setSearch] = useState("");
@@ -97,37 +195,53 @@ export default function DiscoverPage() {
   const [statusFilter, setStatusFilter] = useState("All");
   const [showOnlyMatches, setShowOnlyMatches] = useState(false);
   const [overlayPhase, setOverlayPhase] = useState<number | null>(null);
-  const [altMatches, setAltMatches] = useState<Record<string, number>>({});
+  const [isMatchLoading, setIsMatchLoading] = useState(false);
+  const overlayTimerRef = useRef<number | null>(null);
 
   const isProfileComplete = !!(profile?.fullName?.trim());
   const hasMatches = Object.keys(aiMatches).length > 0;
-  const hasAltMatches = Object.keys(altMatches).length > 0;
-  const hasAnyMatches = hasMatches || hasAltMatches;
 
   const strongMatchCount = useMemo(
-    () => scholarships.filter((s) => (aiMatches[s.id] || 0) >= 70).length,
-    [scholarships, aiMatches],
+    () => displayScholarships.filter((s) => (aiMatches[s.id] || 0) >= 70).length,
+    [displayScholarships, aiMatches],
   );
 
-  const onRunAiMatch = () => {
+  useEffect(
+    () => () => {
+      if (overlayTimerRef.current != null) {
+        window.clearInterval(overlayTimerRef.current);
+      }
+    },
+    [],
+  );
+
+  const onRunAiMatch = async () => {
+    if (isMatchLoading) return;
     console.log("[AI] Analyze My Matches clicked", {
       source: "discover.match-banner",
       profileName: profile?.fullName || null,
     });
+    setIsMatchLoading(true);
     setOverlayPhase(0);
-    setTimeout(() => setOverlayPhase(1), 1000);
-    setTimeout(() => setOverlayPhase(2), 2000);
-    setTimeout(() => {
+    overlayTimerRef.current = window.setInterval(() => {
+      setOverlayPhase((prev) => ((prev ?? -1) + 1) % 3);
+    }, 1100);
+    try {
+      await runAiMatch();
+    } finally {
+      if (overlayTimerRef.current != null) {
+        window.clearInterval(overlayTimerRef.current);
+        overlayTimerRef.current = null;
+      }
       setOverlayPhase(null);
-      setAltMatches(ALT_MATCHES);
-    }, 3200);
-    runAiMatch();
+      setIsMatchLoading(false);
+    }
   };
 
   // ── Filtered lists ────────────────────────────────────────────────────────
 
   const filteredScholarships = useMemo(() => {
-    let result = scholarships.filter((s) => {
+    let result = displayScholarships.filter((s) => {
       if (search) {
         const q = search.toLowerCase();
         const hit =
@@ -172,7 +286,7 @@ export default function DiscoverPage() {
     }
     return result;
   }, [
-    scholarships,
+    displayScholarships,
     search,
     selectedCountries,
     statusFilter,
@@ -184,7 +298,7 @@ export default function DiscoverPage() {
   ]);
 
   const filteredPrograms = useMemo(() => {
-    let result = programs.filter((p) => {
+    let result = displayPrograms.filter((p) => {
       if (search) {
         const q = search.toLowerCase();
         if (
@@ -194,16 +308,16 @@ export default function DiscoverPage() {
         )
           return false;
       }
-      if (showOnlyMatches && !altMatches[p.id]) return false;
+      if (showOnlyMatches && !aiMatches[p.id]) return false;
       return true;
     });
-    if (hasAltMatches)
-      result = [...result].sort((a, b) => (altMatches[b.id] || 0) - (altMatches[a.id] || 0));
+    if (hasMatches)
+      result = [...result].sort((a, b) => (aiMatches[b.id] || 0) - (aiMatches[a.id] || 0));
     return result;
-  }, [search, showOnlyMatches, altMatches, hasAltMatches]);
+  }, [search, showOnlyMatches, aiMatches, hasMatches, displayPrograms]);
 
   const filteredCompetitions = useMemo(() => {
-    let result = competitions.filter((c) => {
+    let result = displayCompetitions.filter((c) => {
       if (search) {
         const q = search.toLowerCase();
         if (
@@ -213,16 +327,16 @@ export default function DiscoverPage() {
         )
           return false;
       }
-      if (showOnlyMatches && !altMatches[c.id]) return false;
+      if (showOnlyMatches && !aiMatches[c.id]) return false;
       return true;
     });
-    if (hasAltMatches)
-      result = [...result].sort((a, b) => (altMatches[b.id] || 0) - (altMatches[a.id] || 0));
+    if (hasMatches)
+      result = [...result].sort((a, b) => (aiMatches[b.id] || 0) - (aiMatches[a.id] || 0));
     return result;
-  }, [search, showOnlyMatches, altMatches, hasAltMatches]);
+  }, [search, showOnlyMatches, aiMatches, hasMatches, displayCompetitions]);
 
   const filteredFellowships = useMemo(() => {
-    let result = fellowships.filter((f) => {
+    let result = displayFellowships.filter((f) => {
       if (search) {
         const q = search.toLowerCase();
         if (
@@ -232,13 +346,13 @@ export default function DiscoverPage() {
         )
           return false;
       }
-      if (showOnlyMatches && !altMatches[f.id]) return false;
+      if (showOnlyMatches && !aiMatches[f.id]) return false;
       return true;
     });
-    if (hasAltMatches)
-      result = [...result].sort((a, b) => (altMatches[b.id] || 0) - (altMatches[a.id] || 0));
+    if (hasMatches)
+      result = [...result].sort((a, b) => (aiMatches[b.id] || 0) - (aiMatches[a.id] || 0));
     return result;
-  }, [search, showOnlyMatches, altMatches, hasAltMatches]);
+  }, [search, showOnlyMatches, aiMatches, hasMatches, displayFellowships]);
 
   const totalSearchCount = search
     ? filteredScholarships.length +
@@ -256,13 +370,17 @@ export default function DiscoverPage() {
 
   return (
     <div className="space-y-4 pb-8">
-      {overlayPhase !== null && <AiOverlay phase={overlayPhase} />}
+      {isMatchLoading && overlayPhase !== null && (
+        <AiOverlay phase={overlayPhase} opportunityCount={opportunityCount} />
+      )}
 
       <MatchBanner
         isProfileComplete={isProfileComplete}
         hasMatches={hasMatches}
         strongMatchCount={strongMatchCount}
         profile={profile}
+        lastAiMatchAt={lastAiMatchAt}
+        isRunning={isMatchLoading}
         onRunMatch={onRunAiMatch}
       />
 
@@ -340,7 +458,7 @@ export default function DiscoverPage() {
           setStatusFilter={setStatusFilter}
           showOnlyMatches={showOnlyMatches}
           setShowOnlyMatches={setShowOnlyMatches}
-          hasAnyMatches={hasAnyMatches}
+          hasAnyMatches={hasMatches}
         />
       )}
 
@@ -358,6 +476,7 @@ export default function DiscoverPage() {
                   match={aiMatches[s.id]}
                   hasMatches={hasMatches}
                   onAdd={() => addScholarshipToPlanner(s.id)}
+                  officialUrl={s.officialUrl}
                 />
               ))}
               {filteredScholarships.length === 0 && (
@@ -374,8 +493,9 @@ export default function DiscoverPage() {
                 <ProgramCard
                   key={p.id}
                   program={p}
-                  match={altMatches[p.id]}
-                  hasMatches={hasAltMatches}
+                  match={aiMatches[p.id]}
+                  hasMatches={hasMatches}
+                  officialUrl={p.officialUrl}
                 />
               ))}
             </div>
@@ -387,8 +507,9 @@ export default function DiscoverPage() {
                 <CompetitionCard
                   key={c.id}
                   competition={c}
-                  match={altMatches[c.id]}
-                  hasMatches={hasAltMatches}
+                  match={aiMatches[c.id]}
+                  hasMatches={hasMatches}
+                  officialUrl={c.officialUrl}
                 />
               ))}
             </div>
@@ -400,8 +521,9 @@ export default function DiscoverPage() {
                 <FellowshipCard
                   key={f.id}
                   fellowship={f}
-                  match={altMatches[f.id]}
-                  hasMatches={hasAltMatches}
+                  match={aiMatches[f.id]}
+                  hasMatches={hasMatches}
+                  officialUrl={f.officialUrl}
                 />
               ))}
             </div>
@@ -414,10 +536,16 @@ export default function DiscoverPage() {
 
 // ─── AI Overlay ───────────────────────────────────────────────────────────────
 
-function AiOverlay({ phase }: { phase: number }) {
+function AiOverlay({
+  phase,
+  opportunityCount,
+}: {
+  phase: number;
+  opportunityCount: number;
+}) {
   const messages = [
     "Reading your profile…",
-    "Scanning 22 opportunities across 4 categories…",
+    `Scanning ${opportunityCount} opportunities across 4 categories…`,
     "Ranking by your probability of winning…",
   ];
   return (
@@ -452,13 +580,17 @@ function MatchBanner({
   hasMatches,
   strongMatchCount,
   profile,
+  lastAiMatchAt,
+  isRunning,
   onRunMatch,
 }: {
   isProfileComplete: boolean;
   hasMatches: boolean;
   strongMatchCount: number;
   profile: Profile;
-  onRunMatch: () => void;
+  lastAiMatchAt: number | null;
+  isRunning: boolean;
+  onRunMatch: () => void | Promise<void>;
 }) {
   const fieldLabel = profile.fieldOfStudy || profile.intendedField || null;
   const testLabel =
@@ -522,8 +654,14 @@ function MatchBanner({
             </p>
           )}
 
-          {hasMatches && (
-            <p className="text-xs text-zinc-400">Last analyzed: just now</p>
+          {hasMatches && lastAiMatchAt != null && (
+            <p className="text-xs text-zinc-400">
+              Last analyzed:{" "}
+              {new Date(lastAiMatchAt).toLocaleString(undefined, {
+                dateStyle: "medium",
+                timeStyle: "short",
+              })}
+            </p>
           )}
         </div>
 
@@ -531,10 +669,15 @@ function MatchBanner({
         <button
           type="button"
           onClick={onRunMatch}
+          disabled={isRunning}
           className="flex w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 px-7 py-3 text-sm font-semibold text-white shadow-md shadow-indigo-200/60 transition hover:bg-indigo-700 hover:shadow-lg hover:shadow-indigo-200 active:scale-[0.98] md:w-auto"
         >
           <Sparkles className="h-4 w-4" />
-          {hasMatches ? "Re-analyze My Matches" : "Analyze My Matches"}
+          {isRunning
+            ? "Analyzing..."
+            : hasMatches
+              ? "Re-analyze My Matches"
+              : "Analyze My Matches"}
         </button>
       </div>
     </div>
@@ -915,15 +1058,16 @@ function ScholarshipCard({
   match,
   hasMatches,
   onAdd,
+  officialUrl,
 }: {
   scholarship: Scholarship;
   match?: number;
   hasMatches: boolean;
   onAdd: () => void;
+  officialUrl?: string;
 }) {
   const days = daysUntil(scholarship.deadline);
   const { label: deadlineLabel, cls: deadlineCls } = smartDeadline(days, scholarship.deadline);
-  const insight = match !== undefined ? AI_INSIGHTS[scholarship.id] : null;
 
   return (
     <div className="relative flex flex-col overflow-hidden rounded-xl bg-white shadow-sm ring-1 ring-zinc-200/60 transition hover:shadow-md hover:ring-zinc-300">
@@ -954,24 +1098,20 @@ function ScholarshipCard({
           ))}
         </div>
 
-        {insight && (
-          <div
-            className="mt-3 flex gap-1.5 rounded-lg border-l-[3px] border-indigo-400 px-3 py-2 text-xs text-indigo-800"
-            style={{ backgroundColor: "#F0EEFF" }}
-          >
-            <Sparkles className="mt-px h-3 w-3 shrink-0 text-violet-500" />
-            <span>
-              <span className="font-semibold">AI:</span> {insight}
-            </span>
-          </div>
-        )}
-
         <div className="mt-auto flex gap-2 pt-4">
           <Button onClick={onAdd} className="flex-1 text-xs">
             <Plus className="mr-1 h-3.5 w-3.5" />
             Add to Planner
           </Button>
-          <Button variant="outline" className="flex-1 text-xs">
+          <Button
+            variant="outline"
+            className="flex-1 text-xs"
+            disabled={!officialUrl}
+            onClick={() => {
+              if (!officialUrl) return;
+              window.open(officialUrl, "_blank", "noopener,noreferrer");
+            }}
+          >
             View Details
           </Button>
         </div>
@@ -986,10 +1126,12 @@ function ProgramCard({
   program,
   match,
   hasMatches,
+  officialUrl,
 }: {
   program: Program;
   match?: number;
   hasMatches: boolean;
+  officialUrl?: string;
 }) {
   const days = daysUntil(program.deadline);
   const { label: deadlineLabel, cls: deadlineCls } = smartDeadline(days, program.deadline);
@@ -1026,7 +1168,15 @@ function ProgramCard({
           ))}
         </div>
         <div className="mt-auto pt-4">
-          <Button variant="outline" className="w-full text-xs">
+          <Button
+            variant="outline"
+            className="w-full text-xs"
+            disabled={!officialUrl}
+            onClick={() => {
+              if (!officialUrl) return;
+              window.open(officialUrl, "_blank", "noopener,noreferrer");
+            }}
+          >
             View Details <ChevronRight className="ml-1 h-3.5 w-3.5" />
           </Button>
         </div>
@@ -1041,10 +1191,12 @@ function CompetitionCard({
   competition,
   match,
   hasMatches,
+  officialUrl,
 }: {
   competition: Competition;
   match?: number;
   hasMatches: boolean;
+  officialUrl?: string;
 }) {
   const days = daysUntil(competition.deadline);
   const { label: deadlineLabel, cls: deadlineCls } = smartDeadline(days, competition.deadline);
@@ -1081,7 +1233,15 @@ function CompetitionCard({
           ))}
         </div>
         <div className="mt-auto pt-4">
-          <Button variant="outline" className="w-full text-xs">
+          <Button
+            variant="outline"
+            className="w-full text-xs"
+            disabled={!officialUrl}
+            onClick={() => {
+              if (!officialUrl) return;
+              window.open(officialUrl, "_blank", "noopener,noreferrer");
+            }}
+          >
             View Details <ChevronRight className="ml-1 h-3.5 w-3.5" />
           </Button>
         </div>
@@ -1096,10 +1256,12 @@ function FellowshipCard({
   fellowship,
   match,
   hasMatches,
+  officialUrl,
 }: {
   fellowship: Fellowship;
   match?: number;
   hasMatches: boolean;
+  officialUrl?: string;
 }) {
   const days = daysUntil(fellowship.deadline);
   const { label: deadlineLabel, cls: deadlineCls } = smartDeadline(days, fellowship.deadline);
@@ -1133,7 +1295,15 @@ function FellowshipCard({
           ))}
         </div>
         <div className="mt-auto pt-4">
-          <Button variant="outline" className="w-full text-xs">
+          <Button
+            variant="outline"
+            className="w-full text-xs"
+            disabled={!officialUrl}
+            onClick={() => {
+              if (!officialUrl) return;
+              window.open(officialUrl, "_blank", "noopener,noreferrer");
+            }}
+          >
             <Users className="mr-1 h-3.5 w-3.5" />
             Learn More
           </Button>
