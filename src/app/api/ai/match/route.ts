@@ -1,8 +1,6 @@
 import OpenAI from "openai";
 import { NextRequest, NextResponse } from "next/server";
 
-const client = new OpenAI();
-
 type ScholarshipBrief = {
   id: string;
   name: string;
@@ -66,6 +64,13 @@ type MatchOpportunity = {
 
 export async function POST(req: NextRequest) {
   try {
+    const apiKey = process.env.OPENAI_API_KEY;
+    if (!apiKey) {
+      console.error("[AI API] /api/ai/match missing OPENAI_API_KEY");
+      return NextResponse.json({ error: "OPENAI_API_KEY is not configured" }, { status: 503 });
+    }
+    const client = new OpenAI({ apiKey });
+
     const body = (await req.json()) as Record<string, unknown>;
     console.log("[AI API] /api/ai/match incoming body:", JSON.stringify(body, null, 2));
     const profile = body.profile;
