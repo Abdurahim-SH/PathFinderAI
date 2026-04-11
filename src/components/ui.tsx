@@ -50,8 +50,10 @@ export function Button({
 export function AiButton({
   className,
   children,
+  locked = false,
   ...props
 }: React.ButtonHTMLAttributes<HTMLButtonElement> & { locked?: boolean }) {
+  const disabled = Boolean(props.disabled || locked);
   return (
     <button
       className={cn(
@@ -59,6 +61,8 @@ export function AiButton({
         className,
       )}
       {...props}
+      disabled={disabled}
+      aria-disabled={disabled}
     >
       <span className="inline-flex h-full w-full items-center justify-center gap-2 rounded-[5px] bg-white px-4 text-zinc-800 group-hover:bg-zinc-50">
         <Sparkles className="h-4 w-4 text-violet-500" />

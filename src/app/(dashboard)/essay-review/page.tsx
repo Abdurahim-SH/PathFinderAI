@@ -189,8 +189,8 @@ function ListCard({
     <div className={`rounded-md border-l-4 bg-zinc-50 p-3 ${border}`}>
       <p className="text-sm font-semibold text-zinc-900">{title}</p>
       <ul className="mt-1 list-disc space-y-1 pl-5 text-sm text-zinc-600">
-        {items.map((item) => (
-          <li key={item}>{item}</li>
+        {items.map((item, index) => (
+          <li key={index}>{item}</li>
         ))}
       </ul>
     </div>
