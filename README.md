@@ -1,36 +1,49 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# PathFinder
 
-## Getting Started
+Scholarship management MVP: build an academic profile, browse opportunities, plan applications with per-scholarship tasks, and get essay feedback—all in one Next.js app.
 
-First, run the development server:
+## Features
+
+- **Onboarding** — Login / sign-up UI (client-side validation only; no backend auth). Guest flow goes straight to the app.
+- **Profile** — Multi-step profile (identity, academics, tests, goals). Saved in the browser via `localStorage`.
+- **Discover** — Curated scholarships, programs, competitions, and fellowships from static demo data.
+- **Planner** — Kanban-style tasks per scholarship, readiness scoring, and AI-style prep plans (demo logic on the client).
+- **Essay Review** — Structured feedback scores and suggestions (demo / mock pipeline).
+
+`/api/ai/*` routes exist as stubs; matching, plans, and essay review are driven by client-side demo behavior for the MVP.
+
+## Tech stack
+
+- [Next.js](https://nextjs.org) 16 (App Router), React 19, TypeScript
+- [Tailwind CSS](https://tailwindcss.com) 4
+- [Lucide React](https://lucide.dev) icons
+
+## Getting started
+
+Install dependencies and run the dev server:
 
 ```bash
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open [http://localhost:3000](http://localhost:3000). The home route redirects to `/onboarding`; after login, sign-up, or “Continue as guest”, you land on `/profile`.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+Other scripts:
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```bash
+npm run build   # production build
+npm run start   # run production server
+npm run lint    # ESLint
+```
 
-## Learn More
+## Project layout
 
-To learn more about Next.js, take a look at the following resources:
+- `src/app/` — Routes (`/onboarding`, `/profile`, `/discover`, `/planner`, `/essay-review`) and API route handlers under `src/app/api/ai/`
+- `src/components/` — Shared UI (`ui`, shell, overlays)
+- `src/context/` — Global app state (profile, planner, toasts, demo AI actions)
+- `src/lib/` — Types, demo data, utilities
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Deploy
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+You can deploy like any Next.js app (for example [Vercel](https://vercel.com)). Ensure `next build` passes before deploying.
