@@ -1,16 +1,15 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { AiButton, Button, Card, SectionTitle, Select, Textarea } from "@/components/ui";
+import { AiButton, Card, SectionTitle, Select, Textarea } from "@/components/ui";
 import { useApp } from "@/context/app-context";
 import { EssayReviewResult } from "@/lib/types";
 
 export default function EssayReviewPage() {
-  const { plannerItems, scholarships, reviewEssay, isPremium, setIsPremium } = useApp();
+  const { plannerItems, scholarships, reviewEssay } = useApp();
   const [selectedScholarship, setSelectedScholarship] = useState(plannerItems[0]?.scholarshipId ?? "");
   const [essay, setEssay] = useState("");
   const [result, setResult] = useState<EssayReviewResult | null>(null);
-  const [lockedModal, setLockedModal] = useState(false);
   const chars = essay.length;
 
   const options = useMemo(
@@ -29,22 +28,12 @@ export default function EssayReviewPage() {
     });
     const response = await reviewEssay(essay, selectedScholarship);
     console.log("[AI] Review Essay response", response);
-    if (response.locked) {
-      setLockedModal(true);
-      return;
-    }
     setResult(response.result ?? null);
   };
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
-        <SectionTitle title="Essay Review" subtitle="AI-powered feedback for motivation letters and SOPs." />
-        <label className="flex items-center gap-2 text-sm text-zinc-600">
-          Demo Premium Toggle
-          <input type="checkbox" checked={isPremium} onChange={(e) => setIsPremium(e.target.checked)} />
-        </label>
-      </div>
+      <SectionTitle title="Essay Review" subtitle="AI-powered feedback for motivation letters and SOPs." />
 
       <Card>
         <label className="mb-1 block text-sm text-zinc-600">Scholarship</label>
@@ -67,7 +56,7 @@ export default function EssayReviewPage() {
             placeholder="Write or paste your text here. PathFinder AI will evaluate it against the specific scholarship criteria."
           />
           <p className="mt-2 text-xs text-zinc-500">{chars} characters</p>
-          <AiButton className="mt-4 w-full" locked={!isPremium} onClick={onReview}>
+          <AiButton className="mt-4 w-full" onClick={onReview}>
             Review Essay (AI)
           </AiButton>
         </Card>
@@ -114,29 +103,6 @@ export default function EssayReviewPage() {
         )}
       </div>
 
-      {lockedModal ? (
-        <div className="fixed inset-0 z-50 grid place-items-center bg-black/30 p-4">
-          <Card className="w-full max-w-md">
-            <h3 className="text-lg font-semibold">Premium Feature</h3>
-            <p className="mt-2 text-sm text-zinc-600">
-              Essay Review is a premium feature. Upgrade to get detailed AI feedback on your applications.
-            </p>
-            <div className="mt-4 flex justify-end gap-2">
-              <Button variant="outline" onClick={() => setLockedModal(false)}>
-                Close
-              </Button>
-              <Button
-                onClick={() => {
-                  setIsPremium(true);
-                  setLockedModal(false);
-                }}
-              >
-                Upgrade
-              </Button>
-            </div>
-          </Card>
-        </div>
-      ) : null}
     </div>
   );
 }

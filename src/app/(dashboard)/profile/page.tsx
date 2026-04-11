@@ -7,6 +7,7 @@ import type { Profile } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 type SectionId = "personal" | "academic" | "tests" | "goals";
+type ScoreSectionId = "personal" | "academic" | "tests" | "goals";
 
 const MENU_ITEMS: { id: SectionId; label: string }[] = [
   { id: "personal", label: "Personal Info" },
@@ -35,18 +36,20 @@ const LS_PROFILE_KEY = "pathfinder.profile";
 
 export default function ProfilePage() {
   const { profile } = useApp();
-  const [activeSection, setActiveSection] = useState<SectionId>("personal");
+  const [activeSection, setActiveSection] = useState<SectionId | "billing">("personal");
   const [form, setForm] = useState<Profile>(profile);
   const [showSaved, setShowSaved] = useState(false);
+  const [showBillingToast, setShowBillingToast] = useState(false);
   const [showAddScore, setShowAddScore] = useState(false);
   const [draftTestType, setDraftTestType] = useState("IELTS");
   const [draftScore, setDraftScore] = useState("");
 
-  const sectionRefs = useRef<Record<SectionId, HTMLDivElement | null>>({
+  const sectionRefs = useRef<Record<SectionId | "billing", HTMLDivElement | null>>({
     personal: null,
     academic: null,
     tests: null,
     goals: null,
+    billing: null,
   });
   const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastSavedRef = useRef("");
@@ -91,7 +94,7 @@ export default function ProfilePage() {
         : 0;
 
     const total = namePoints + academicCorePoints + gpaPoints + testPoints + goalsPoints;
-    const sectionPoints: Record<SectionId, { value: number; max: number }> = {
+    const sectionPoints: Record<ScoreSectionId, { value: number; max: number }> = {
       personal: { value: namePoints, max: 10 },
       academic: { value: academicCorePoints + gpaPoints, max: 30 },
       tests: { value: testPoints, max: 30 },
@@ -102,13 +105,13 @@ export default function ProfilePage() {
   }, [form]);
 
   const weakestSection = useMemo(() => {
-    const ordered = (Object.entries(scores.sectionPoints) as [SectionId, { value: number; max: number }][]).sort(
+    const ordered = (Object.entries(scores.sectionPoints) as [ScoreSectionId, { value: number; max: number }][]).sort(
       (a, b) => a[1].value / a[1].max - b[1].value / b[1].max,
     );
     return ordered[0][0];
   }, [scores.sectionPoints]);
 
-  const jumpToSection = (section: SectionId) => {
+  const jumpToSection = (section: SectionId | "billing") => {
     setActiveSection(section);
     requestAnimationFrame(() => {
       sectionRefs.current[section]?.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -126,6 +129,11 @@ export default function ProfilePage() {
 
   const removeScore = (idx: number) => {
     update({ testScores: form.testScores.filter((_, i) => i !== idx) });
+  };
+
+  const onUpgradeClick = () => {
+    setShowBillingToast(true);
+    setTimeout(() => setShowBillingToast(false), 2000);
   };
 
   const motivationLen = form.motivation.length;
@@ -151,6 +159,19 @@ export default function ProfilePage() {
                 {item.label}
               </button>
             ))}
+            <div className="my-2 border-t border-zinc-200" />
+            <button
+              type="button"
+              onClick={() => jumpToSection("billing")}
+              className={cn(
+                "border-l-2 px-3 py-2 text-left text-sm transition",
+                activeSection === "billing"
+                  ? "border-indigo-500 bg-indigo-50 text-indigo-600"
+                  : "border-transparent text-zinc-600 hover:bg-zinc-100",
+              )}
+            >
+              Billing
+            </button>
           </nav>
 
           <div className="no-scrollbar -mx-1 flex gap-2 overflow-x-auto px-1 md:hidden">
@@ -169,6 +190,18 @@ export default function ProfilePage() {
                 {item.label}
               </button>
             ))}
+            <button
+              type="button"
+              onClick={() => jumpToSection("billing")}
+              className={cn(
+                "whitespace-nowrap border-b-2 px-2 py-1.5 text-sm",
+                activeSection === "billing"
+                  ? "border-indigo-500 text-indigo-600"
+                  : "border-transparent text-zinc-500",
+              )}
+            >
+              Billing
+            </button>
           </div>
 
           <button
@@ -193,6 +226,14 @@ export default function ProfilePage() {
           >
             <span className="h-2 w-2 rounded-full bg-emerald-500" />
             Saved
+          </div>
+          <div
+            className={cn(
+              "absolute right-6 top-10 rounded-md border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs text-emerald-700 transition-opacity",
+              showBillingToast ? "opacity-100" : "opacity-0",
+            )}
+          >
+            Coming soon! Full access is free during our beta.
           </div>
 
           {activeSection === "personal" && (
@@ -459,6 +500,71 @@ export default function ProfilePage() {
                   placeholder="In 5 years I want to..."
                 />
               </div>
+            </section>
+          )}
+
+          {activeSection === "billing" && (
+            <section
+              ref={(el) => {
+                sectionRefs.current.billing = el;
+              }}
+              className="space-y-5"
+            >
+              <header className="border-b border-zinc-200 pb-3">
+                <h1 className="text-xl font-semibold text-zinc-900">Current Plan</h1>
+              </header>
+
+              <div className="grid gap-4 md:grid-cols-2">
+                <div className="space-y-3 border border-zinc-200 bg-white p-4">
+                  <div>
+                    <p className="text-sm font-semibold text-zinc-900">Free</p>
+                    <p className="text-xl font-semibold text-zinc-900">$0 / month</p>
+                  </div>
+                  <ul className="space-y-1 text-sm text-zinc-600">
+                    <li>· 3 scholarship searches per month</li>
+                    <li>· 1 AI Prep Plan per month</li>
+                    <li>· 1 Essay Review per month</li>
+                    <li>· Browse all opportunities manually</li>
+                    <li>· Basic readiness score</li>
+                  </ul>
+                  <button
+                    type="button"
+                    disabled
+                    className="h-9 w-full cursor-not-allowed bg-zinc-200 text-sm font-medium text-zinc-600"
+                  >
+                    Current Plan
+                  </button>
+                </div>
+
+                <div className="space-y-3 border-2 border-indigo-500 bg-white p-4">
+                  <div className="flex items-center justify-between">
+                    <p className="text-sm font-semibold text-zinc-900">Pro</p>
+                    <span className="rounded-full bg-indigo-100 px-2 py-0.5 text-[10px] font-semibold text-indigo-700">
+                      POPULAR
+                    </span>
+                  </div>
+                  <p className="text-xl font-semibold text-zinc-900">$9 / month</p>
+                  <ul className="space-y-1 text-sm text-zinc-600">
+                    <li>· Unlimited scholarship searches</li>
+                    <li>· Unlimited AI Prep Plans</li>
+                    <li>· Unlimited Essay Reviews</li>
+                    <li>· ✦ AI Auto-Match across all categories</li>
+                    <li>· ✦ Weekly smart reminders via email + Telegram</li>
+                    <li>· ✦ Priority support</li>
+                  </ul>
+                  <button
+                    type="button"
+                    onClick={onUpgradeClick}
+                    className="h-9 w-full bg-indigo-500 text-sm font-medium text-white hover:bg-indigo-600"
+                  >
+                    Upgrade to Pro →
+                  </button>
+                </div>
+              </div>
+
+              <p className="text-sm text-zinc-600">
+                🎉 Beta period: All Pro features are free right now. Enjoy unlimited access while we prepare our launch.
+              </p>
             </section>
           )}
         </main>

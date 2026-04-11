@@ -50,7 +50,6 @@ export function Button({
 export function AiButton({
   className,
   children,
-  locked,
   ...props
 }: React.ButtonHTMLAttributes<HTMLButtonElement> & { locked?: boolean }) {
   return (
@@ -64,14 +63,6 @@ export function AiButton({
       <span className="inline-flex h-full w-full items-center justify-center gap-2 rounded-[5px] bg-white px-4 text-zinc-800 group-hover:bg-zinc-50">
         <Sparkles className="h-4 w-4 text-violet-500" />
         {children}
-        <span className="rounded-full bg-zinc-900 px-2 py-0.5 text-[10px] font-semibold text-white">
-          PRO
-        </span>
-        {locked ? (
-          <span className="rounded-full bg-zinc-200 px-2 py-0.5 text-[10px] text-zinc-700">
-            LOCK
-          </span>
-        ) : null}
       </span>
     </button>
   );
