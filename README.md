@@ -1,49 +1,118 @@
 # PathFinder
 
-Scholarship management MVP: build an academic profile, browse opportunities, plan applications with per-scholarship tasks, and get essay feedback—all in one Next.js app.
+PathFinder is an AI-powered scholarship assistant built with Next.js.
+It helps students go from profile setup to scholarship discovery, planning, and essay improvement in one workflow.
 
-## Features
+## What this project does
 
-- **Onboarding** — Login / sign-up UI (client-side validation only; no backend auth). Guest flow goes straight to the app.
-- **Profile** — Multi-step profile (identity, academics, tests, goals). Saved in the browser via `localStorage`.
-- **Discover** — Curated scholarships, programs, competitions, and fellowships from static demo data.
-- **Planner** — Kanban-style tasks per scholarship, readiness scoring, and AI-style prep plans (demo logic on the client).
-- **Essay Review** — Structured feedback scores and suggestions (demo / mock pipeline).
+PathFinder guides users through a practical application journey:
 
-`/api/ai/*` routes exist as stubs; matching, plans, and essay review are driven by client-side demo behavior for the MVP.
+1. Create a profile in onboarding
+2. Discover scholarships and related opportunities
+3. Generate application prep tasks
+4. Review and improve scholarship essays
+
+## Core features
+
+- `Onboarding`: Multi-step profile collection with local draft persistence.
+- `Profile`: Student academic and goal details stored in client state/local storage.
+- `Discover`: Opportunity matching UI with AI-assisted ranking.
+- `Planner`: Scholarship-specific preparation plan generation.
+- `Essay Review`: AI feedback with structured scoring and actionable improvements.
+- `AI API routes`: Server routes under `src/app/api/ai/*` for match, plan, review, and test.
 
 ## Tech stack
 
-- [Next.js](https://nextjs.org) 16 (App Router), React 19, TypeScript
-- [Tailwind CSS](https://tailwindcss.com) 4
-- [Lucide React](https://lucide.dev) icons
+- `Next.js 16` (App Router + Turbopack)
+- `React 19`
+- `TypeScript`
+- `Tailwind CSS 4`
+- `OpenAI Node SDK`
+- `Lucide React`
 
-## Getting started
+## Quick start
 
-Install dependencies and run the dev server:
+### 1) Install dependencies
 
 ```bash
 npm install
+```
+
+### 2) Configure environment variables
+
+Create `.env.local` in the project root:
+
+```bash
+OPENAI_API_KEY=your_openai_api_key_here
+```
+
+### 3) Run locally
+
+```bash
 npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000). The home route redirects to `/onboarding`; after login, sign-up, or “Continue as guest”, you land on `/profile`.
+Open [http://localhost:3000](http://localhost:3000).
 
-Other scripts:
+## NPM scripts
 
 ```bash
+npm run dev     # start development server
 npm run build   # production build
 npm run start   # run production server
-npm run lint    # ESLint
+npm run lint    # lint codebase
 ```
 
-## Project layout
+## Project structure
 
-- `src/app/` — Routes (`/onboarding`, `/profile`, `/discover`, `/planner`, `/essay-review`) and API route handlers under `src/app/api/ai/`
-- `src/components/` — Shared UI (`ui`, shell, overlays)
-- `src/context/` — Global app state (profile, planner, toasts, demo AI actions)
-- `src/lib/` — Types, demo data, utilities
+```text
+src/
+  app/
+    (dashboard)/
+      discover/
+      essay-review/
+      planner/
+      profile/
+    api/ai/
+      match/route.ts
+      plan/route.ts
+      review/route.ts
+      test/route.ts
+    onboarding/
+  components/
+  context/
+  lib/
+```
 
-## Deploy
+## How AI flows work
 
-You can deploy like any Next.js app (for example [Vercel](https://vercel.com)). Ensure `next build` passes before deploying.
+- `POST /api/ai/match`: Produces ranked opportunities based on profile + available datasets.
+- `POST /api/ai/plan`: Generates prioritized preparation tasks for a selected scholarship.
+- `POST /api/ai/review`: Scores essay quality and returns strengths, improvements, and fixes.
+- `GET /api/ai/test`: Basic connectivity check for OpenAI integration.
+
+## Deployment notes
+
+- PathFinder can be deployed on any Node-compatible Next.js host (for example Vercel, Coolify, Railway, Render).
+- Always configure `OPENAI_API_KEY` in deployment environment variables.
+- Run `npm run build` before deploy to catch type or runtime setup issues early.
+
+## Troubleshooting
+
+- **Build fails with missing OpenAI credentials**
+  - Ensure `OPENAI_API_KEY` is set in the deploy environment (not only local `.env.local`).
+- **AI routes return errors**
+  - Verify the key is valid and has access to the requested models.
+- **Unexpected UI state**
+  - Clear `localStorage` keys used by onboarding/profile and retry.
+
+## Roadmap ideas
+
+- Authentication + user accounts
+- Persistent database for profiles/tasks
+- Saved essay versions and history
+- Admin opportunity ingestion panel
+
+---
+
+If you are contributing, keep changes focused, run lint/build locally, and include clear PR notes for feature or API changes.

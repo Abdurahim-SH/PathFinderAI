@@ -4,7 +4,6 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
   Check,
-  ChevronDown,
   ChevronRight,
   Plus,
   Search,
@@ -196,6 +195,7 @@ export default function DiscoverPage() {
     aiMatches,
     runAiMatch,
     addScholarshipToPlanner,
+    plannerItems,
     profile,
     lastAiMatchAt,
   } = useApp();
@@ -307,11 +307,6 @@ export default function DiscoverPage() {
 
   const [activeTab, setActiveTab] = useState<TabId>("scholarships");
   const [search, setSearch] = useState("");
-  const [selectedCountries, setSelectedCountries] = useState<string[]>([]);
-  const [selectedDegrees, setSelectedDegrees] = useState<string[]>([]);
-  const [fundingFilter, setFundingFilter] = useState("");
-  const [statusFilter, setStatusFilter] = useState("All");
-  const [showOnlyMatches, setShowOnlyMatches] = useState(false);
   const [overlayPhase, setOverlayPhase] = useState<number | null>(null);
   const [isMatchLoading, setIsMatchLoading] = useState(false);
   const overlayTimerRef = useRef<number | null>(null);
@@ -322,6 +317,10 @@ export default function DiscoverPage() {
   const strongMatchCount = useMemo(
     () => displayScholarships.filter((s) => (aiMatches[s.id] || 0) >= 70).length,
     [displayScholarships, aiMatches],
+  );
+  const plannerScholarshipIds = useMemo(
+    () => new Set(plannerItems.map((item) => item.scholarshipId)),
+    [plannerItems],
   );
 
   useEffect(
@@ -368,34 +367,6 @@ export default function DiscoverPage() {
           s.tags.some((t) => t.toLowerCase().includes(q));
         if (!hit) return false;
       }
-      if (selectedCountries.length > 0) {
-        const ok = selectedCountries.some(
-          (c) =>
-            s.country.toLowerCase().includes(c.toLowerCase()) ||
-            (c === "EU" &&
-              ["Germany", "Netherlands", "France", "Belgium"].some((ec) =>
-                s.country.includes(ec),
-              )),
-        );
-        if (!ok) return false;
-      }
-      if (statusFilter === "Open" && daysUntil(s.deadline) < 0) return false;
-      if (
-        statusFilter === "Closing Soon" &&
-        (daysUntil(s.deadline) < 0 || daysUntil(s.deadline) > 60)
-      )
-        return false;
-      if (selectedDegrees.length > 0) {
-        const ok = selectedDegrees.some((d) =>
-          s.degree.toLowerCase().includes(d.toLowerCase()),
-        );
-        if (!ok) return false;
-      }
-      if (fundingFilter === "Full Funding" && !s.funding.toLowerCase().includes("full"))
-        return false;
-      if (fundingFilter === "Partial" && !s.funding.toLowerCase().includes("partial"))
-        return false;
-      if (showOnlyMatches && !aiMatches[s.id]) return false;
       return true;
     });
 
@@ -406,11 +377,6 @@ export default function DiscoverPage() {
   }, [
     displayScholarships,
     search,
-    selectedCountries,
-    statusFilter,
-    selectedDegrees,
-    fundingFilter,
-    showOnlyMatches,
     aiMatches,
     hasMatches,
   ]);
@@ -426,13 +392,12 @@ export default function DiscoverPage() {
         )
           return false;
       }
-      if (showOnlyMatches && !aiMatches[p.id]) return false;
       return true;
     });
     if (hasMatches)
       result = [...result].sort((a, b) => (aiMatches[b.id] || 0) - (aiMatches[a.id] || 0));
     return result;
-  }, [search, showOnlyMatches, aiMatches, hasMatches, displayPrograms]);
+  }, [search, aiMatches, hasMatches, displayPrograms]);
 
   const filteredCompetitions = useMemo(() => {
     let result = displayCompetitions.filter((c) => {
@@ -445,13 +410,12 @@ export default function DiscoverPage() {
         )
           return false;
       }
-      if (showOnlyMatches && !aiMatches[c.id]) return false;
       return true;
     });
     if (hasMatches)
       result = [...result].sort((a, b) => (aiMatches[b.id] || 0) - (aiMatches[a.id] || 0));
     return result;
-  }, [search, showOnlyMatches, aiMatches, hasMatches, displayCompetitions]);
+  }, [search, aiMatches, hasMatches, displayCompetitions]);
 
   const filteredFellowships = useMemo(() => {
     let result = displayFellowships.filter((f) => {
@@ -464,13 +428,12 @@ export default function DiscoverPage() {
         )
           return false;
       }
-      if (showOnlyMatches && !aiMatches[f.id]) return false;
       return true;
     });
     if (hasMatches)
       result = [...result].sort((a, b) => (aiMatches[b.id] || 0) - (aiMatches[a.id] || 0));
     return result;
-  }, [search, showOnlyMatches, aiMatches, hasMatches, displayFellowships]);
+  }, [search, aiMatches, hasMatches, displayFellowships]);
 
   const totalSearchCount = search
     ? filteredScholarships.length +
@@ -561,23 +524,6 @@ export default function DiscoverPage() {
         </div>
       </div>
 
-      {/* ── Filters (scholarships only) ── */}
-      {activeTab === "scholarships" && (
-        <FilterBar
-          selectedCountries={selectedCountries}
-          setSelectedCountries={setSelectedCountries}
-          selectedDegrees={selectedDegrees}
-          setSelectedDegrees={setSelectedDegrees}
-          fundingFilter={fundingFilter}
-          setFundingFilter={setFundingFilter}
-          statusFilter={statusFilter}
-          setStatusFilter={setStatusFilter}
-          showOnlyMatches={showOnlyMatches}
-          setShowOnlyMatches={setShowOnlyMatches}
-          hasAnyMatches={hasMatches}
-        />
-      )}
-
       {/* ── Content ── */}
       <>
           {activeTab === "scholarships" && (
@@ -590,6 +536,7 @@ export default function DiscoverPage() {
                       scholarship={s}
                       match={aiMatches[s.id]}
                       hasMatches={hasMatches}
+                      isAdded={plannerScholarshipIds.has(s.id)}
                       onAdd={() => addScholarshipToPlanner(s.id)}
                       officialUrl={s.officialUrl}
                     />
@@ -761,336 +708,6 @@ function MatchBanner({
   );
 }
 
-// ─── Filter Bar (single compact row) ─────────────────────────────────────────
-
-function FilterBar({
-  selectedCountries,
-  setSelectedCountries,
-  selectedDegrees,
-  setSelectedDegrees,
-  fundingFilter,
-  setFundingFilter,
-  statusFilter,
-  setStatusFilter,
-  showOnlyMatches,
-  setShowOnlyMatches,
-  hasAnyMatches,
-}: {
-  selectedCountries: string[];
-  setSelectedCountries: (v: string[]) => void;
-  selectedDegrees: string[];
-  setSelectedDegrees: (v: string[]) => void;
-  fundingFilter: string;
-  setFundingFilter: (v: string) => void;
-  statusFilter: string;
-  setStatusFilter: (v: string) => void;
-  showOnlyMatches: boolean;
-  setShowOnlyMatches: (v: boolean) => void;
-  hasAnyMatches: boolean;
-}) {
-  const chipCls = (active: boolean) =>
-    cn(
-      "rounded-full border px-3 py-1.5 text-xs font-medium transition-all duration-150",
-      active
-        ? "border-[var(--accent)] bg-[var(--accent-dim)] text-[var(--accent-bright)]"
-        : "border-[var(--border)] bg-[var(--surface-2)] text-[var(--text-secondary)] hover:border-[var(--border-bright)]",
-    );
-
-  return (
-    <div className="no-scrollbar flex flex-nowrap items-center gap-2 overflow-x-auto rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2.5">
-      {/* Country — multi-select searchable dropdown */}
-      <MultiDropdown
-        label="Country"
-        options={["UK", "Germany", "Netherlands", "USA", "South Korea", "EU", "Uzbekistan"]}
-        selectedValues={selectedCountries}
-        onChange={setSelectedCountries}
-        searchable
-      />
-
-      {/* Degree — multi-select dropdown */}
-      <MultiDropdown
-        label="Degree"
-        options={["Bachelor", "Masters", "PhD", "Fellowship", "Short Program"]}
-        selectedValues={selectedDegrees}
-        onChange={setSelectedDegrees}
-      />
-
-      {/* Funding — single-select dropdown */}
-      <SingleDropdown
-        label="Funding"
-        options={["Full Funding", "Partial", "Any"]}
-        value={fundingFilter}
-        onChange={setFundingFilter}
-      />
-
-      {/* Divider */}
-      <span className="h-5 w-px bg-[var(--border)]" />
-
-      {/* Status chips */}
-      {["All", "Open", "Closing Soon"].map((s) => (
-        <button
-          key={s}
-          type="button"
-          onClick={() => setStatusFilter(s)}
-          className={chipCls(statusFilter === s)}
-        >
-          {s}
-        </button>
-      ))}
-
-      {/* Divider */}
-      <span className="h-5 w-px bg-[var(--border)]" />
-
-      {/* Matched only toggle */}
-      <button
-        type="button"
-        onClick={() => hasAnyMatches && setShowOnlyMatches(!showOnlyMatches)}
-        className={cn(
-          "flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition-all duration-150",
-          showOnlyMatches && hasAnyMatches
-            ? "border-[var(--accent)] bg-[var(--accent-dim)] text-[var(--accent-bright)]"
-            : "border-[var(--border)] bg-[var(--surface-2)] text-[var(--text-secondary)]",
-          !hasAnyMatches && "cursor-not-allowed opacity-40",
-        )}
-        title={hasAnyMatches ? undefined : "Run AI match first"}
-      >
-        <Sparkles className="h-3 w-3" />
-        Matched only
-        {/* pill toggle */}
-        <span
-          className={cn(
-            "relative ml-0.5 flex h-4 w-7 items-center rounded-full transition-colors",
-            showOnlyMatches && hasAnyMatches ? "bg-[var(--accent)]" : "bg-[var(--border-bright)]",
-          )}
-        >
-          <span
-            className={cn(
-              "absolute h-3 w-3 rounded-full bg-white shadow transition-transform",
-              showOnlyMatches && hasAnyMatches ? "translate-x-3.5" : "translate-x-0.5",
-            )}
-          />
-        </span>
-      </button>
-    </div>
-  );
-}
-
-// ─── Multi-select dropdown ────────────────────────────────────────────────────
-
-function MultiDropdown({
-  label,
-  options,
-  selectedValues,
-  onChange,
-  searchable = false,
-}: {
-  label: string;
-  options: string[];
-  selectedValues: string[];
-  onChange: (v: string[]) => void;
-  searchable?: boolean;
-}) {
-  const [open, setOpen] = useState(false);
-  const [query, setQuery] = useState("");
-  const ref = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (!open) return;
-    const handler = (e: MouseEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
-    };
-    document.addEventListener("mousedown", handler);
-    return () => document.removeEventListener("mousedown", handler);
-  }, [open]);
-
-  const visible = searchable && query
-    ? options.filter((o) => o.toLowerCase().includes(query.toLowerCase()))
-    : options;
-
-  const toggle = (opt: string) => {
-    onChange(
-      selectedValues.includes(opt)
-        ? selectedValues.filter((v) => v !== opt)
-        : [...selectedValues, opt],
-    );
-  };
-
-  const isActive = selectedValues.length > 0;
-
-  return (
-    <div ref={ref} className="relative">
-      <button
-        type="button"
-        onClick={() => setOpen(!open)}
-        className={cn(
-          "flex min-h-11 items-center gap-1.5 rounded-lg border px-3 py-1.5 text-sm font-medium transition-all duration-150",
-          isActive || open
-            ? "border-[var(--accent)] bg-[var(--accent-dim)] text-[var(--accent-bright)]"
-            : "border-[var(--border)] bg-[var(--surface-2)] text-[var(--text-secondary)] hover:border-[var(--border-bright)] hover:text-[var(--text-primary)]",
-        )}
-      >
-        {isActive ? `${label} (${selectedValues.length})` : label}
-        <ChevronDown
-          className={cn("h-3.5 w-3.5 opacity-60 transition-transform", open && "rotate-180")}
-        />
-      </button>
-
-      {open && (
-        <div className="absolute left-0 top-full z-40 mt-1.5 w-52 overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)]">
-          {searchable && (
-            <div className="border-b border-[var(--border)] p-2">
-              <input
-                autoFocus
-                type="text"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder="Search…"
-                className="h-9 w-full rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-2.5 py-1.5 text-xs text-[var(--text-primary)] outline-none placeholder:text-[var(--text-dim)] focus:border-[var(--accent)]"
-              />
-            </div>
-          )}
-          <div className="max-h-52 overflow-y-auto p-1">
-            {/* All option */}
-            <button
-              type="button"
-              onClick={() => { onChange([]); setQuery(""); }}
-              className={cn(
-                "flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm transition",
-                selectedValues.length === 0
-                  ? "bg-[var(--accent-dim)] text-[var(--accent-bright)]"
-                  : "text-[var(--text-secondary)] hover:bg-[var(--surface-2)]",
-              )}
-            >
-              <span
-                className={cn(
-                  "flex h-4 w-4 shrink-0 items-center justify-center rounded-full border transition",
-                  selectedValues.length === 0
-                    ? "border-[var(--accent)] bg-[var(--accent)]"
-                    : "border-[var(--border-bright)]",
-                )}
-              >
-                {selectedValues.length === 0 && <Check className="h-2.5 w-2.5 text-white" />}
-              </span>
-              All
-            </button>
-
-            {visible.map((opt) => {
-              const sel = selectedValues.includes(opt);
-              return (
-                <button
-                  key={opt}
-                  type="button"
-                  onClick={() => toggle(opt)}
-                  className={cn(
-                    "flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm transition",
-                    sel
-                      ? "bg-[var(--accent-dim)] text-[var(--accent-bright)]"
-                      : "text-[var(--text-secondary)] hover:bg-[var(--surface-2)]",
-                  )}
-                >
-                  <span
-                    className={cn(
-                      "flex h-4 w-4 shrink-0 items-center justify-center rounded border transition",
-                      sel
-                        ? "border-[var(--accent)] bg-[var(--accent)]"
-                        : "border-[var(--border-bright)] bg-[var(--surface)]",
-                    )}
-                  >
-                    {sel && <Check className="h-2.5 w-2.5 text-white" />}
-                  </span>
-                  {opt}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      )}
-    </div>
-  );
-}
-
-// ─── Single-select dropdown ───────────────────────────────────────────────────
-
-function SingleDropdown({
-  label,
-  options,
-  value,
-  onChange,
-}: {
-  label: string;
-  options: string[];
-  value: string;
-  onChange: (v: string) => void;
-}) {
-  const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (!open) return;
-    const handler = (e: MouseEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
-    };
-    document.addEventListener("mousedown", handler);
-    return () => document.removeEventListener("mousedown", handler);
-  }, [open]);
-
-  const isActive = !!value;
-
-  return (
-    <div ref={ref} className="relative">
-      <button
-        type="button"
-        onClick={() => setOpen(!open)}
-        className={cn(
-          "flex min-h-11 items-center gap-1.5 rounded-lg border px-3 py-1.5 text-sm font-medium transition-all duration-150",
-          isActive || open
-            ? "border-[var(--accent)] bg-[var(--accent-dim)] text-[var(--accent-bright)]"
-            : "border-[var(--border)] bg-[var(--surface-2)] text-[var(--text-secondary)] hover:border-[var(--border-bright)] hover:text-[var(--text-primary)]",
-        )}
-      >
-        {isActive ? `${label}: ${value}` : label}
-        <ChevronDown
-          className={cn("h-3.5 w-3.5 opacity-60 transition-transform", open && "rotate-180")}
-        />
-      </button>
-
-      {open && (
-        <div className="absolute left-0 top-full z-40 mt-1.5 w-44 overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)]">
-          <div className="p-1">
-            {["", ...options].map((opt) => {
-              const sel = value === opt;
-              const display = opt || `All ${label}`;
-              return (
-                <button
-                  key={opt || "__all__"}
-                  type="button"
-                  onClick={() => { onChange(opt); setOpen(false); }}
-                  className={cn(
-                    "flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm transition",
-                    sel
-                      ? "bg-[var(--accent-dim)] text-[var(--accent-bright)]"
-                      : "text-[var(--text-secondary)] hover:bg-[var(--surface-2)]",
-                  )}
-                >
-                  <span
-                    className={cn(
-                      "flex h-4 w-4 shrink-0 items-center justify-center rounded-full border transition",
-                      sel ? "border-[var(--accent)] bg-[var(--accent)]" : "border-[var(--border-bright)]",
-                    )}
-                  >
-                    {sel && <Check className="h-2.5 w-2.5 text-white" />}
-                  </span>
-                  {display}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      )}
-    </div>
-  );
-}
-
 // ─── Urgency ribbon ───────────────────────────────────────────────────────────
 
 function UrgencyRibbon({ days }: { days: number }) {
@@ -1129,12 +746,14 @@ function ScholarshipCard({
   scholarship,
   match,
   hasMatches,
+  isAdded,
   onAdd,
   officialUrl,
 }: {
   scholarship: Scholarship;
   match?: number;
   hasMatches: boolean;
+  isAdded: boolean;
   onAdd: () => void;
   officialUrl?: string;
 }) {
@@ -1171,9 +790,23 @@ function ScholarshipCard({
         </div>
 
         <div className="mt-auto flex gap-2 pt-4">
-          <Button onClick={onAdd} className="flex-1 text-xs">
-            <Plus className="mr-1 h-3.5 w-3.5" />
-            Add to Planner
+          <Button
+            onClick={onAdd}
+            disabled={isAdded}
+            className="flex-1 text-xs"
+            variant={isAdded ? "outline" : "default"}
+          >
+            {isAdded ? (
+              <>
+                <Check className="mr-1 h-3.5 w-3.5" />
+                Added to Planner
+              </>
+            ) : (
+              <>
+                <Plus className="mr-1 h-3.5 w-3.5" />
+                Add to Planner
+              </>
+            )}
           </Button>
           <Button
             variant="outline"

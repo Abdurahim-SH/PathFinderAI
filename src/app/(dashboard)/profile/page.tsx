@@ -26,6 +26,17 @@ const EDUCATION_LEVELS = [
   "Master in progress",
   "Master completed",
 ];
+const STUDY_FIELD_OPTIONS = [
+  "Business",
+  "Computer Science",
+  "Engineering",
+  "Data Science",
+  "Economics",
+  "Medicine",
+  "Law",
+  "International Relations",
+  "Other",
+];
 
 const GRADUATION_YEARS = Array.from({ length: 9 }, (_, i) => String(2020 + i));
 const TEST_TYPES = ["IELTS", "TOEFL", "Duolingo", "SAT", "GRE", "GMAT", "German", "French", "Other"];
@@ -33,6 +44,17 @@ const DEGREE_OPTIONS = ["Bachelor", "Master", "MBA", "PhD", "Short Course", "Fel
 const TARGET_COUNTRIES = ["UK", "Germany", "Netherlands", "USA", "South Korea", "EU", "Uzbekistan", "Any"];
 const TARGET_COUNTRIES_OPTIONS = ["UK", "Germany", "Netherlands", "USA", "South Korea", "EU", "Uzbekistan", "Any"];
 const START_YEARS = ["2025", "2026", "2027", "2028"];
+const COUNTRY_OPTIONS = [
+  "Uzbekistan",
+  "Kazakhstan",
+  "Kyrgyzstan",
+  "Tajikistan",
+  "Turkey",
+  "India",
+  "Pakistan",
+  "Nigeria",
+  "Other",
+];
 
 const MOTIVATION_MAX = 300;
 const GOAL_MAX = 140;
@@ -282,18 +304,36 @@ export default function ProfilePage() {
                   type="date"
                   value={form.dateOfBirth}
                   onChange={(e) => update({ dateOfBirth: e.target.value })}
+                  className="[&::-webkit-calendar-picker-indicator]:cursor-pointer [&::-webkit-calendar-picker-indicator]:opacity-100 [&::-webkit-calendar-picker-indicator]:invert"
                 />
               </Field>
 
               <Field label="Nationality">
-                <Input value={form.nationality} onChange={(e) => update({ nationality: e.target.value })} />
+                <Select
+                  value={form.nationality}
+                  onChange={(e) => update({ nationality: e.target.value })}
+                >
+                  <option value="">Select nationality</option>
+                  {COUNTRY_OPTIONS.map((country) => (
+                    <option key={country} value={country}>
+                      {country}
+                    </option>
+                  ))}
+                </Select>
               </Field>
 
               <Field label="Country of Residence">
-                <Input
+                <Select
                   value={form.countryOfResidence}
                   onChange={(e) => update({ countryOfResidence: e.target.value })}
-                />
+                >
+                  <option value="">Select country of residence</option>
+                  {COUNTRY_OPTIONS.map((country) => (
+                    <option key={country} value={country}>
+                      {country}
+                    </option>
+                  ))}
+                </Select>
               </Field>
             </section>
           )}
@@ -329,14 +369,32 @@ export default function ProfilePage() {
               </Field>
 
               <Field label="Field of Study">
-                <Input value={form.fieldOfStudy} onChange={(e) => update({ fieldOfStudy: e.target.value })} />
+                <Select
+                  value={form.fieldOfStudy}
+                  onChange={(e) => update({ fieldOfStudy: e.target.value })}
+                >
+                  <option value="">Select field of study</option>
+                  {STUDY_FIELD_OPTIONS.map((field) => (
+                    <option key={field} value={field}>
+                      {field}
+                    </option>
+                  ))}
+                </Select>
               </Field>
 
               <Field label="GPA">
                 <Input
+                  type="number"
+                  step="0.01"
+                  inputMode="decimal"
                   value={form.gpa}
-                  onChange={(e) => update({ gpa: e.target.value })}
-                  placeholder="e.g. 87/100 or 3.8/4.0"
+                  onChange={(e) => {
+                    const raw = e.target.value;
+                    if (raw === "" || /^\d*(\.\d{0,2})?$/.test(raw)) {
+                      update({ gpa: raw });
+                    }
+                  }}
+                  placeholder="e.g. 3.80"
                 />
               </Field>
 
@@ -450,10 +508,17 @@ export default function ProfilePage() {
               </Field>
 
               <Field label="Intended Field of Study">
-                <Input
+                <Select
                   value={form.intendedField}
                   onChange={(e) => update({ intendedField: e.target.value })}
-                />
+                >
+                  <option value="">Select intended field</option>
+                  {STUDY_FIELD_OPTIONS.map((field) => (
+                    <option key={field} value={field}>
+                      {field}
+                    </option>
+                  ))}
+                </Select>
               </Field>
 
               <div className="space-y-2">
