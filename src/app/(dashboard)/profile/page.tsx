@@ -31,16 +31,27 @@ const GRADUATION_YEARS = Array.from({ length: 9 }, (_, i) => String(2020 + i));
 const TEST_TYPES = ["IELTS", "TOEFL", "Duolingo", "SAT", "GRE", "GMAT", "German", "French", "Other"];
 const DEGREE_OPTIONS = ["Bachelor", "Master", "MBA", "PhD", "Short Course", "Fellowship"];
 const TARGET_COUNTRIES = ["UK", "Germany", "Netherlands", "USA", "South Korea", "EU", "Uzbekistan", "Any"];
+const TARGET_COUNTRIES_OPTIONS = ["UK", "Germany", "Netherlands", "USA", "South Korea", "EU", "Uzbekistan", "Any"];
 const START_YEARS = ["2025", "2026", "2027", "2028"];
 
 const MOTIVATION_MAX = 300;
 const GOAL_MAX = 140;
+
 export default function ProfilePage() {
   const { profile, syncProfile } = useApp();
   const [activeSection, setActiveSection] = useState<SectionId>("personal");
-  const [form, setForm] = useState<Profile>(profile);
+  
+  // Исправление 1: Инициализируем форму либо из профиля, либо пустым объектом, чтобы не было undefined
+  const [form, setForm] = useState<Profile | null>(profile || null);
   const [showSaved, setShowSaved] = useState(false);
   const [showBillingToast, setShowBillingToast] = useState(false);
+
+  // Исправление 2: Синхронизируем форму, если профиль подгрузился позже
+  useEffect(() => {
+    if (profile && !form) {
+      setForm(profile);
+    }
+  }, [profile, form]);
 
   useEffect(() => {
     const raw = window.localStorage.getItem("pathfinder.profile");
@@ -51,6 +62,7 @@ export default function ProfilePage() {
       // keep form from context
     }
   }, []);
+
   const [showAddScore, setShowAddScore] = useState(false);
   const [draftTestType, setDraftTestType] = useState("IELTS");
   const [draftScore, setDraftScore] = useState("");
@@ -66,10 +78,12 @@ export default function ProfilePage() {
   const lastSavedRef = useRef("");
 
   const update = (patch: Partial<Profile>) => {
-    setForm((prev) => ({ ...prev, ...patch }));
+    if (!form) return;
+    setForm((prev) => prev ? ({ ...prev, ...patch }) : prev);
   };
 
   useEffect(() => {
+    if (!form) return;
     const serialized = JSON.stringify(form);
     if (serialized === lastSavedRef.current) return;
     const t = window.setTimeout(() => {
@@ -83,23 +97,24 @@ export default function ProfilePage() {
   }, [form, syncProfile]);
 
   const scores = useMemo(() => {
-    const namePoints = form.fullName.trim() ? 10 : 0;
+    // Исправление 3: Добавлены проверки ?. чтобы не падало без данных
+    const namePoints = form?.fullName?.trim() ? 10 : 0;
     const academicCorePoints =
-      form.educationLevel.trim() &&
-      form.institution.trim() &&
-      form.fieldOfStudy.trim() &&
-      form.graduationYear.trim()
+      form?.educationLevel?.trim() &&
+      form?.institution?.trim() &&
+      form?.fieldOfStudy?.trim() &&
+      form?.graduationYear?.trim()
         ? 20
         : 0;
-    const gpaPoints = form.gpa.trim() ? 10 : 0;
-    const testPoints = form.testScores.length > 0 ? 30 : 0;
+    const gpaPoints = form?.gpa?.trim() ? 10 : 0;
+    const testPoints = (form?.testScores?.length || 0) > 0 ? 30 : 0;
     const goalsPoints =
-      form.intendedDegree.trim() &&
-      form.intendedField.trim() &&
-      form.startYear.trim() &&
-      form.motivation.trim() &&
-      form.bigGoal.trim() &&
-      form.targetCountries.length > 0
+      form?.intendedDegree?.trim() &&
+      form?.intendedField?.trim() &&
+      form?.startYear?.trim() &&
+      form?.motivation?.trim() &&
+      form?.bigGoal?.trim() &&
+      (form?.targetCountries?.length || 0) > 0
         ? 30
         : 0;
 
@@ -132,7 +147,7 @@ export default function ProfilePage() {
   };
 
   const addScore = () => {
-    if (!draftScore.trim()) return;
+    if (!draftScore.trim() || !form) return;
     update({
       testScores: [...form.testScores, { test: draftTestType, score: draftScore.trim() }],
     });
@@ -141,11 +156,21 @@ export default function ProfilePage() {
   };
 
   const removeScore = (idx: number) => {
+    if (!form) return;
     update({ testScores: form.testScores.filter((_, i) => i !== idx) });
   };
 
-  const motivationLen = form.motivation.length;
-  const goalLen = form.bigGoal.length;
+  // Исправление 4: Защита от рендеринга пустой формы
+  if (!form) {
+    return (
+      <div className="pf-page-content flex items-center justify-center min-h-[400px]">
+        <div className="animate-pulse text-[var(--text-secondary)]">Loading profile...</div>
+      </div>
+    );
+  }
+
+  const motivationLen = form.motivation?.length || 0;
+  const goalLen = form.bigGoal?.length || 0;
 
   return (
     <div className="pf-page-content">
@@ -434,8 +459,8 @@ export default function ProfilePage() {
               <div className="space-y-2">
                 <p className="text-sm font-medium text-zinc-700">Target Countries</p>
                 <div className="flex flex-wrap gap-2">
-                  {TARGET_COUNTRIES.map((country) => {
-                    const selected = form.targetCountries.includes(country);
+                  {TARGET_COUNTRIES_OPTIONS.map((country) => {
+                    const selected = form.targetCountries?.includes(country);
                     return (
                       <button
                         key={country}
@@ -444,7 +469,7 @@ export default function ProfilePage() {
                           update({
                             targetCountries: selected
                               ? form.targetCountries.filter((c) => c !== country)
-                              : [...form.targetCountries, country],
+                              : [...(form.targetCountries || []), country],
                           })
                         }
                     className={cn(
