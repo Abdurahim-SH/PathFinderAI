@@ -6,6 +6,8 @@ import { useApp } from "@/context/app-context";
 import type { Profile } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
+export const dynamic = 'force-dynamic';
+
 type SectionId = "personal" | "academic" | "tests" | "goals" | "billing";
 type ScoredSectionId = Exclude<SectionId, "billing">;
 
