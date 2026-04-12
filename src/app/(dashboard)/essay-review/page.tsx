@@ -83,7 +83,7 @@ export default function EssayReviewPage() {
 
         {result ? (
           <Card className="space-y-4">
-            <div className="flex items-center gap-4">
+            <div className="flex flex-col items-center gap-3 sm:flex-row sm:items-center sm:gap-4">
               <div className="relative h-24 w-24">
                 <svg viewBox="0 0 120 120" className="h-24 w-24 -rotate-90">
                   <circle cx="60" cy="60" r="50" stroke="var(--border)" strokeWidth="10" fill="none" />
@@ -105,7 +105,7 @@ export default function EssayReviewPage() {
                     </linearGradient>
                   </defs>
                 </svg>
-                <div className="absolute inset-0 flex items-center justify-center text-5xl font-semibold text-[var(--text-primary)]">{result.overall}</div>
+                <div className="absolute inset-0 flex items-center justify-center text-4xl font-semibold text-[var(--text-primary)] sm:text-5xl">{result.overall}</div>
               </div>
               <div>
                 <p className="text-sm text-[var(--text-secondary)]">Overall score</p>
@@ -125,7 +125,7 @@ export default function EssayReviewPage() {
           </Card>
         ) : (
           <Card className="grid place-items-center">
-            <p className="text-sm text-[var(--text-secondary)]">Run AI review to see score breakdown and actionable feedback.</p>
+            <p className="text-center text-sm text-[var(--text-secondary)]">Run AI review to see score breakdown and actionable feedback.</p>
           </Card>
         )}
       </div>

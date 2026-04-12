@@ -183,9 +183,9 @@ export default function OnboardingPage() {
   };
 
   return (
-    <main className="pf-page-bg min-h-screen p-4">
-      <div className="pf-page-content mx-auto flex min-h-[calc(100vh-2rem)] max-w-[700px] items-center justify-center">
-        <div className="w-full max-w-[640px] rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-6 shadow-[0_12px_40px_rgba(2,6,23,0.22)] md:p-8">
+    <main className="pf-page-bg min-h-screen p-3 sm:p-4">
+      <div className="pf-page-content mx-auto flex min-h-[calc(100vh-1.5rem)] max-w-[700px] items-center justify-center sm:min-h-[calc(100vh-2rem)]">
+        <div className="w-full max-w-[640px] rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 shadow-[0_12px_40px_rgba(2,6,23,0.22)] sm:p-6 md:p-8">
           <section className="space-y-5">
             <Header
               title="Tell us about yourself"
@@ -372,7 +372,7 @@ function Header({ title, subtitle }: { title: string; subtitle: string }) {
       <span className="inline-flex rounded-full border border-[var(--accent)]/35 bg-[var(--accent)]/10 px-2.5 py-0.5 text-[11px] font-medium text-[var(--accent-bright)]">
         Onboarding
       </span>
-      <h1 className="text-2xl font-semibold text-[var(--text-primary)]">{title}</h1>
+      <h1 className="text-xl font-semibold text-[var(--text-primary)] sm:text-2xl">{title}</h1>
       <p className="text-sm text-[var(--text-secondary)]">{subtitle}</p>
     </div>
   );

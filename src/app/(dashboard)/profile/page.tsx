@@ -196,8 +196,8 @@ export default function ProfilePage() {
 
   return (
     <div className="pf-page-content">
-      <div className="mx-auto flex max-w-6xl gap-6 px-4 py-6 md:px-6">
-        <aside className="w-[200px] shrink-0 space-y-4">
+      <div className="mx-auto flex max-w-6xl flex-col gap-4 px-2 py-4 sm:px-3 md:flex-row md:gap-6 md:px-6 md:py-6">
+        <aside className="w-full shrink-0 space-y-3 md:w-[200px] md:space-y-4">
           <nav className="hidden flex-col md:flex">
             {MENU_ITEMS.map((item) => (
               <button
@@ -262,7 +262,7 @@ export default function ProfilePage() {
           <button
             type="button"
             onClick={() => jumpToSection(weakestSection)}
-            className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] p-3 text-left"
+            className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] p-3 text-left md:bg-transparent"
           >
             <p className="text-xs font-medium uppercase tracking-[0.08em] text-[var(--text-dim)]">Profile Score</p>
             <div className="mt-2 flex items-center gap-3">
@@ -272,10 +272,10 @@ export default function ProfilePage() {
           </button>
         </aside>
 
-        <main className="relative min-h-[620px] flex-1 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-5 md:px-8">
+        <main className="relative min-h-[620px] flex-1 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 pb-5 pt-12 sm:px-4 md:px-8 md:py-5">
           <div
             className={cn(
-              "absolute right-6 top-5 flex items-center gap-1.5 text-xs text-[var(--green)] transition-opacity",
+              "absolute right-3 top-4 flex items-center gap-1.5 text-[11px] text-[var(--green)] transition-opacity sm:right-4 sm:text-xs md:right-6 md:top-5",
               showSaved ? "opacity-100" : "opacity-0",
             )}
           >

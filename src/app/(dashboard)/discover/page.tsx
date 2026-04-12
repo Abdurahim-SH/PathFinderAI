@@ -450,7 +450,7 @@ export default function DiscoverPage() {
   ];
 
   return (
-    <div className="space-y-4 pb-8">
+    <div className="min-w-0 space-y-4 pb-8">
       {isMatchLoading && overlayPhase !== null && <PremiumAiOverlay variant="match" />}
 
       <MatchBanner
@@ -495,14 +495,14 @@ export default function DiscoverPage() {
 
       {/* ── Tabs ── */}
       <div className="border-b border-[var(--border)]">
-        <div className="flex">
+        <div className="no-scrollbar -mx-1 flex overflow-x-auto px-1">
           {tabs.map((tab) => (
             <button
               key={tab.id}
               type="button"
               onClick={() => setActiveTab(tab.id)}
               className={cn(
-                "relative px-4 py-2.5 text-sm font-medium transition-all duration-150",
+                "relative whitespace-nowrap px-3 py-2.5 text-xs font-medium transition-all duration-150 sm:px-4 sm:text-sm",
                 activeTab === tab.id
                   ? "text-[var(--text-primary)] after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:bg-[var(--accent)]"
                   : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]",
@@ -625,10 +625,10 @@ function MatchBanner({
       : null;
 
   return (
-    <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5">
+    <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4 sm:p-5">
       <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
         <div className="space-y-1.5 md:flex-1">
-          <h1 className="text-[28px] font-semibold text-[var(--text-primary)]">
+          <h1 className="text-2xl font-semibold text-[var(--text-primary)] sm:text-[28px]">
             {hasMatches
               ? `PathFinder found ${strongMatchCount} strong match${strongMatchCount !== 1 ? "es" : ""} for you`
               : isProfileComplete
@@ -692,7 +692,7 @@ function MatchBanner({
           type="button"
           onClick={onRunMatch}
           disabled={isRunning}
-          className="flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-[var(--accent)] px-7 py-3 text-sm font-semibold text-white transition-all duration-150 hover:scale-[1.01] hover:bg-[var(--accent-bright)] active:scale-[0.98] md:w-auto"
+          className="flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-[var(--accent)] px-4 py-3 text-sm font-semibold text-white transition-all duration-150 hover:scale-[1.01] hover:bg-[var(--accent-bright)] active:scale-[0.98] sm:px-7 md:w-auto"
         >
           {isRunning ? (
             <LoadingDots className="min-h-4" />

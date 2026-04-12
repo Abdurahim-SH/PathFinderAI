@@ -7,10 +7,10 @@ import { useApp } from "@/context/app-context";
 import { cn } from "@/lib/utils";
 
 const navItems = [
-  { href: "/profile", label: "Profile", icon: UserRound },
-  { href: "/discover", label: "Discover", icon: Compass },
-  { href: "/planner", label: "Planner", icon: CalendarDays },
-  { href: "/essay-review", label: "Essay Review", icon: BookText },
+  { href: "/profile", label: "Profile", mobileLabel: "Profile", icon: UserRound },
+  { href: "/discover", label: "Discover", mobileLabel: "Discover", icon: Compass },
+  { href: "/planner", label: "Planner", mobileLabel: "Planner", icon: CalendarDays },
+  { href: "/essay-review", label: "Essay Review", mobileLabel: "Essay", icon: BookText },
 ];
 
 export function AppShell({ children }: { children: React.ReactNode }) {
@@ -67,7 +67,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
         </aside>
 
-        <div className="min-h-screen flex-1">
+        <div className="min-h-screen min-w-0 flex-1">
           <header className="sticky top-0 z-20 flex h-14 items-center justify-between border-b border-[var(--border)] bg-[var(--surface)] px-4 lg:hidden">
             <div className="flex items-center gap-1">
               <p className="text-base font-semibold text-[var(--text-primary)]">PathFinder</p>
@@ -75,11 +75,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </div>
             <p className="text-sm font-medium text-[var(--text-secondary)]">{currentPageLabel}</p>
           </header>
-          <main className="min-h-screen px-4 pb-28 pt-6 md:px-6 lg:px-8">{children}</main>
+          <main className="min-h-screen min-w-0 px-4 pb-28 pt-6 md:px-6 lg:px-8">{children}</main>
         </div>
       </div>
 
-      <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-[var(--border)] bg-[var(--surface)] px-2 pb-[calc(env(safe-area-inset-bottom)+8px)] pt-2 backdrop-blur lg:hidden">
+      <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-[var(--border)] bg-[var(--surface)] px-1.5 pb-[calc(env(safe-area-inset-bottom)+8px)] pt-2 backdrop-blur lg:hidden">
         <div className="grid grid-cols-4 gap-1">
           {navItems.map((item) => {
             const Icon = item.icon;
@@ -89,14 +89,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 key={item.href}
                 href={item.href}
                 className={cn(
-                  "flex min-h-11 flex-col items-center justify-center rounded-md px-2 py-1.5 text-[11px] transition-all duration-150",
+                  "flex min-h-11 flex-col items-center justify-center rounded-md px-1 py-1.5 text-[10px] transition-all duration-150",
                   active
                     ? "text-[var(--accent)]"
                     : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]",
                 )}
               >
                 <Icon className="mb-0.5 h-4 w-4" />
-                {item.label}
+                <span className="max-w-full truncate">{item.mobileLabel}</span>
               </Link>
             );
           })}

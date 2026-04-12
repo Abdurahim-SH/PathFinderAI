@@ -150,7 +150,7 @@ export default function PlannerPage() {
                   days remaining
                 </p>
               </div>
-              <div className="flex gap-2">
+              <div className="flex flex-wrap gap-2">
                 <Button onClick={() => setShowModal(true)}>Add Task</Button>
                 <AiButton onClick={onGenerate} disabled={!selectedPlannerId}>
                   Generate AI Prep Plan
@@ -162,7 +162,7 @@ export default function PlannerPage() {
             </div>
           </Card>
 
-          <div className="no-scrollbar grid gap-3 overflow-x-auto md:grid-cols-3">
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
             {(["todo", "inProgress", "done"] as TaskColumn[]).map((column) => (
               <Card
                 key={column}
@@ -171,7 +171,7 @@ export default function PlannerPage() {
                   const taskId = e.dataTransfer.getData("taskId");
                   if (selectedPlannerId) moveTask(selectedPlannerId, taskId, column);
                 }}
-                className="min-h-[260px] min-w-[280px]"
+                className="min-h-[260px] min-w-0"
               >
                 <h4
                   className={`mb-3 text-[13px] font-semibold uppercase tracking-[0.1em] ${
@@ -202,7 +202,7 @@ export default function PlannerPage() {
                         }`}
                       >
                         <div className="flex items-start justify-between gap-2">
-                          <p className="text-sm font-medium text-[var(--text-primary)]">{task.title}</p>
+                          <p className="break-words text-sm font-medium text-[var(--text-primary)]">{task.title}</p>
                           <input
                             type="checkbox"
                             checked={task.column === "done"}
