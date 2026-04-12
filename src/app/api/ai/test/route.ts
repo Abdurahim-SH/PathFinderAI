@@ -9,6 +9,11 @@ const client = new OpenAI();
  */
 export async function GET() {
   try {
+    console.log("[OpenAI] /api/ai/test request payload:", {
+      model: "gpt-4o-mini",
+      messages: [{ role: "user", content: "Reply with exactly: ok" }],
+      max_tokens: 16,
+    });
     const response = await client.chat.completions.create({
       model: "gpt-4o-mini",
       messages: [{ role: "user", content: "Reply with exactly: ok" }],

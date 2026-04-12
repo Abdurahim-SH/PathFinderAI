@@ -35,6 +35,12 @@ export async function POST(req: NextRequest) {
           : "";
 
     const profile = isObjectRecord(body.profile) ? body.profile : {};
+    console.log("[AI API] /api/ai/plan request payload:", {
+      scholarship,
+      deadline,
+      scholarshipBody,
+      profile,
+    });
 
     const response = await client.chat.completions.create({
       model: "gpt-4o",
@@ -77,7 +83,10 @@ Generate 8 specific preparation tasks for this student.`
       ]
     });
 
-    const data = JSON.parse(response.choices[0].message.content || "{}");
+    const raw = response.choices[0].message.content || "{}";
+    console.log("[AI API] /api/ai/plan OpenAI raw response:", raw);
+    const data = JSON.parse(raw);
+    console.log("[AI API] /api/ai/plan response payload:", data);
     return NextResponse.json(data);
   } catch (error: unknown) {
     console.error("[AI API] /api/ai/plan failed", error);

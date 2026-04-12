@@ -470,6 +470,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(requestPayload),
       });
+      console.log("[OpenAI] Analyze matches — HTTP status:", response.status);
 
       if (!response.ok) {
         const errorText = await response.text();
@@ -708,6 +709,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(planRequestPayload),
         });
+        const rawPlanResponse = await response.clone().text();
+        console.log("[AI] planner.generateAiPlan response:", {
+          status: response.status,
+          body: rawPlanResponse,
+        });
 
         if (!response.ok) {
           throw new Error(`Plan API failed with status ${response.status}`);
@@ -784,13 +790,20 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       const scholarship = scholarships.find((s) => s.id === scholarshipId);
       setAiBusyCount((v) => v + 1);
       try {
+        const reviewRequestPayload = {
+          essay: text,
+          scholarship: scholarship?.name || scholarshipId,
+        };
+        console.log("[AI] reviewEssay request payload:", reviewRequestPayload);
         const response = await fetch("/api/ai/review", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            essay: text,
-            scholarship: scholarship?.name || scholarshipId,
-          }),
+          body: JSON.stringify(reviewRequestPayload),
+        });
+        const rawReviewResponse = await response.clone().text();
+        console.log("[AI] reviewEssay response:", {
+          status: response.status,
+          body: rawReviewResponse,
         });
 
         if (!response.ok) {

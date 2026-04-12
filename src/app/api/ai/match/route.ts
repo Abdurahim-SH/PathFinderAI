@@ -100,6 +100,15 @@ export async function POST(req: NextRequest) {
     if (!profile || typeof profile !== "object") {
       return NextResponse.json({ error: "Invalid body" }, { status: 400 });
     }
+    console.log("[AI API] /api/ai/match request payload:", {
+      profile,
+      counts: {
+        scholarships: scholarshipList.length,
+        programs: programList.length,
+        competitions: competitionList.length,
+        fellowships: fellowshipList.length,
+      },
+    });
 
     const systemContent = `You are PathFinder's scholarship matching agent. Find real active scholarships, programs, competitions and fellowships matching this student profile.
 
@@ -148,6 +157,7 @@ Only real verified opportunities. No fake scholarships.`;
     });
 
     const text = response.choices[0]?.message?.content?.trim() || "{}";
+    console.log("[AI API] /api/ai/match OpenAI raw response:", text);
     let parsed: unknown;
     try {
       parsed = JSON.parse(text);
@@ -178,6 +188,8 @@ Only real verified opportunities. No fake scholarships.`;
       .filter((v): v is MatchOpportunity => v !== null)
       .sort((a, b) => b.match_score - a.match_score)
       .slice(0, 12);
+
+    console.log("[AI API] /api/ai/match response payload:", { opportunities });
 
     return NextResponse.json({ opportunities });
   } catch (error) {

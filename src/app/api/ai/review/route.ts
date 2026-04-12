@@ -6,6 +6,7 @@ const client = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
 export async function POST(req: NextRequest) {
   try {
     const { essay, scholarship } = await req.json();
+    console.log("[AI API] /api/ai/review request payload:", { scholarship, essay });
 
     const response = await client.chat.completions.create({
       model: 'gpt-4o',
@@ -59,7 +60,10 @@ Return exactly this JSON, nothing else:
       ]
     });
 
-    const data = JSON.parse(response.choices[0].message.content || '{}');
+    const raw = response.choices[0].message.content || "{}";
+    console.log("[AI API] /api/ai/review OpenAI raw response:", raw);
+    const data = JSON.parse(raw);
+    console.log("[AI API] /api/ai/review response payload:", data);
     return NextResponse.json(data);
   } catch (error) {
     console.error("[AI API] /api/ai/review failed", error);
