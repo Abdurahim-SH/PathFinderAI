@@ -164,7 +164,26 @@ export default function OnboardingPage() {
   };
 
   const skipOnboarding = () => {
-    window.localStorage.setItem(PROFILE_KEY, JSON.stringify({ skipped: true }));
+    const emptyProfile = {
+      fullName: "",
+      dateOfBirth: "",
+      nationality: "",
+      countryOfResidence: "",
+      educationLevel: "",
+      institution: "",
+      gpa: "",
+      graduationYear: "",
+      fieldOfStudy: "",
+      testScores: [],
+      intendedDegree: "",
+      intendedField: "",
+      targetCountries: [],
+      startYear: "",
+      motivation: "",
+      bigGoal: "",
+      skipped: true,
+    };
+    window.localStorage.setItem(PROFILE_KEY, JSON.stringify(emptyProfile));
     window.localStorage.removeItem(DRAFT_KEY);
     router.replace("/discover");
   };
